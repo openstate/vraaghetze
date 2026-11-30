@@ -63,6 +63,15 @@ export async function createAnswer(
 	return answer;
 }
 
+export async function follow(questionId: string, userId: string) {
+	await db
+		.insert(schema.questionFollow)
+		.values({ id: crypto.randomUUID(), questionId: questionId, userId })
+		.onConflictDoNothing();
+
+	return { followed: true as const };
+}
+
 export const timeDiff = (date1: Date, date2: Date) => {
 	return Math.abs(date1.valueOf() - date2.valueOf());
 };

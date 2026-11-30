@@ -5,7 +5,7 @@ import {
 	recreateTestDatabase,
 	testDatabaseUrl
 } from '../test-database.setup.js';
-import { testAsker, testOtherFraction, testFraction, testModerator, testOtherPolitician, testOtherPoliticianUser, testPolitician, testPoliticianUser, testAdmin } from './data';
+import { testAsker, testFollower, testOtherFraction, testFraction, testModerator, testOtherPolitician, testOtherPoliticianUser, testPolitician, testPoliticianUser, testAdmin } from './data';
 
 const baseDatabaseUrl = process.env.TEST_DATABASE_BASE_URL ?? process.env.DATABASE_URL;
 if (!baseDatabaseUrl) throw new Error('DATABASE_URL is not set');
@@ -24,6 +24,10 @@ try {
 	await db.insert(schema.user).values([
 		{
 			...testAsker,
+			role: 'user'
+		},
+		{
+			...testFollower,
 			role: 'user'
 		},
 		{

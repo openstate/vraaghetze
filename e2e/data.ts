@@ -4,6 +4,12 @@ export const testAsker = {
 	email: 'jade.jansen@example.com'
 };
 
+export const testFollower = {
+	id: 'e2e-follower',
+	name: 'Fatima Volger',
+	email: 'fatima.volger@example.com'
+};
+
 export const testPolitician = {
 	id: 'e2e-politician',
 	slug: 'jan-jansen'
