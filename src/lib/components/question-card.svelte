@@ -5,6 +5,7 @@
 	import { formatDateLong } from '$lib/date-time';
 	import type { QuestionStatus } from '$lib/moderation';
 	import { getRemindedLabel } from '$lib/questions';
+	import FollowInfo from './follow-info.svelte';
 
 	type Question = {
 		slug: string;
@@ -42,7 +43,6 @@
 	const politicianHref = $derived(resolve('/politici/[slug]', { slug: question.politicianSlug }));
 
 	const followers = $derived(Number.isNaN(question.followers) ? 0 : question.followers + 1);
-	const followersTitle = $derived(`Er zijn ${followers} personen geïnteresseerd in het antwoord op deze vraag`);
 </script>
 
 <article class="@container h-full overflow-hidden rounded bg-osf-canvas-100">
@@ -129,10 +129,10 @@
 					</div>
 				</div>
 				{#if followers > 1}
-					<span class="px-2 hover:bg-opacity-50 hover:bg-white hover:border" title="{followersTitle}">
-						<span class="iconify align-middle size-5 mdi--user-outline"></span>
-						<span class="align-middle">{followers}</span>
-					</span>
+					<FollowInfo
+						followers={followers}
+						questionStatus={question.status ?? 'approved'}
+					/>
 				{/if}
 				<a
 					href={questionHref}

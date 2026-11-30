@@ -8,6 +8,7 @@
 	import QuestionCard from '$lib/components/question-card.svelte';
 	import AnswerPolitician from '$lib/components/answer-politician.svelte';
 	import { formatDateLong } from '$lib/date-time';
+	import FollowInfo from '$lib/components/follow-info.svelte';
 
 	let { data } = $props();
 
@@ -116,6 +117,13 @@
 							isFollowing={data.isFollowing}
 							isSignedIn={!!data.user}
 							{canFollow}
+						/>
+					</div>
+				{:else if data.question.status === 'answered'}
+					<div class="max-sm:ml-auto">
+						<FollowInfo
+							followers={data.followers}
+							questionStatus={data.question.status}
 						/>
 					</div>
 				{/if}
