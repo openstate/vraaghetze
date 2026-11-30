@@ -103,7 +103,7 @@
 				</p>
 			{/if}
 
-			<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+			<div class="sm:flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
 				<div class="flex min-w-0 flex-1 items-center gap-3">
 					<a href={politicianHref} class="shrink-0" aria-hidden="true" tabindex="-1">
 						<Avatar
@@ -128,19 +128,21 @@
 						{/if}
 					</div>
 				</div>
-				{#if followers > 1}
-					<FollowInfo
-						followers={followers}
-						questionStatus={question.status ?? 'approved'}
-					/>
-				{/if}
-				<a
-					href={questionHref}
-					tabindex="-1"
-					class="flex w-fit items-center gap-1 text-sm font-medium text-osf-violet-500 hover:underline"
-				>
-					Lees meer <span class="iconify size-4 mdi--arrow-right"></span>
-				</a>
+				<div class="flex max-sm:mt-4 max-sm:ml-auto justify-end">
+					{#if followers > 1}
+						<FollowInfo
+							followers={followers}
+							questionStatus={question.status ?? 'approved'}
+						/>
+					{/if}
+					<a
+						href={questionHref}
+						tabindex="-1"
+						class="flex w-fit items-center gap-1 text-sm font-medium text-osf-violet-500 hover:underline"
+					>
+						Lees meer <span class="iconify size-4 mdi--arrow-right"></span>
+					</a>
+				</div>
 			</div>
 		</div>
 	</div>
