@@ -6,6 +6,7 @@ import {
 	isVisibleTo,
 	latestAnswer,
 	nestAnswer,
+	nestFollow,
 	politicianUser
 } from '$lib/server/questions';
 import { type QuestionSearchQuery } from '$lib/search';
@@ -13,6 +14,7 @@ import type { Pagination } from '$lib/pagination';
 import { TIME_ZONE } from '$lib/date-time';
 import { activeFractions, matchesTerm } from './index';
 import { question, questionFollow } from '../db/app.schema';
+import { getFollowersInformation } from '../follows';
 
 const columns = [
 	{ column: schema.question.title, weight: 3 },
@@ -88,8 +90,10 @@ export function searchQuestions(
 	return db.transaction(async (tx) => {
 		const rows = await joinSearchTables(
 			tx
-				.select( {
+				.select({
 					...cardColumns,
+					isAsker: sql<boolean>`coalesce(${schema.question.userId} = ${viewerId}, false)`,
+					questionId: schema.question.id,
 					followers: tx.$count(questionFollow, eq(questionFollow.questionId, question.id)).as('followers')
 				})
 				.from(schema.question)
@@ -100,6 +104,9 @@ export function searchQuestions(
 			.orderBy(...searchOrderBy(query))
 			.limit(perPage)
 			.offset((page - 1) * perPage);
+
+		const questionIds = rows.map(row => row.questionId);
+		const followers = await getFollowersInformation(questionIds, viewerId);
 
 		const [{ total }] = await joinSearchTables(
 			tx.select({ total: count() }).from(schema.question).$dynamic(),
@@ -146,7 +153,7 @@ export function searchQuestions(
 		const countByFraction = new Map(fractionCounts.map((row) => [row.slug, row.total]));
 
 		return {
-			questions: nestAnswer(rows),
+			questions: nestFollow(nestAnswer(rows), followers),
 			total,
 			facets: {
 				answered: answerCounts.answered,

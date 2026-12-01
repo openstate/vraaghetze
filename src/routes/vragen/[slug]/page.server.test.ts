@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { db, schema } from '$lib/server/db';
 import * as page from './+page.server';
-import { createModerationAction, createPolitician, createUser, getQuestionAudit, getQuestionBySlug, makeActionEvent } from '$lib/test-utils';
+import { createModerationAction, createPolitician, createUser, getQuestionAudit, getQuestionBySlug, makeActionEvent, updateQuestion } from '$lib/test-utils';
+import { follow } from '$lib/server/follows';
 
 const testEnv = vi.hoisted(() => ({
 	DIVERSION_EMAIL: '',
@@ -240,7 +241,7 @@ describe('volgen action', () => {
 
 		const result = await page.actions.volgen(myMakeActionEvent(question.slug, follower));
 
-		expect(result).toEqual({ followed: true });
+		expect(result).toMatchObject({ followed: true });
 		expect(await getFollow(question.id, follower.id)).toHaveLength(1);
 
 		const loaded = (await page.load(makeLoadEvent(question.slug, follower))) as LoadData;
@@ -269,6 +270,18 @@ describe('volgen action', () => {
 		await expect(page.actions.ontvolgen(event)).rejects.toMatchObject({ status: 401 });
 		expect(sendSignInLink).not.toHaveBeenCalled();
 	});
+
+	test('does not allow to follow an already answered question', async () => {
+		const { politicianUser } = await createPolitician();
+		const asker = await createUser('Vera Vraagsteller');
+		const follower = await createUser('Fatima Volger');
+		const question = await insertQuestion(asker.id, politicianUser.id, { status: 'answered' });
+
+		const result = await page.actions.volgen(myMakeActionEvent(question.slug, follower));
+
+		expect(result).toMatchObject({ status: 400 });
+		expect(await getFollow(question.id, follower.id)).toHaveLength(0);
+	});
 });
 
 describe('ontvolgen action', () => {
@@ -280,6 +293,20 @@ describe('ontvolgen action', () => {
 		const event = myMakeActionEvent(question.slug, null);
 
 		await expect(page.actions.ontvolgen(event)).rejects.toMatchObject({ status: 401 });
+	});
+
+	test('does not allow to unfollow an already answered question', async () => {
+		const { politicianUser } = await createPolitician();
+		const asker = await createUser('Vera Vraagsteller');
+		const follower = await createUser('Fatima Volger');
+		const question = await insertQuestion(asker.id, politicianUser.id, { status: 'approved' });
+		await follow(question.slug, follower.id);
+		await updateQuestion(question.id, { status: 'answered' });
+
+		const result = await page.actions.ontvolgen(myMakeActionEvent(question.slug, follower));
+
+		expect(result).toMatchObject({ status: 400 });
+		expect(await getFollow(question.id, follower.id)).toHaveLength(1);
 	});
 });
 

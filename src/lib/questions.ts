@@ -41,7 +41,7 @@ export function question2Details(row: QuestionDetailsType) {
 	}
 
 	if (row.remindedAt) {
-			extra = [...extra, ['Herinnering gestuurd', row.remindedAt]];
+		extra = [...extra, ['Herinnering gestuurd', row.remindedAt]];
 	}
 
 	const details2 = [
@@ -55,8 +55,15 @@ export function question2Details(row: QuestionDetailsType) {
 	return details;
 }
 
-export const getRemindedLabel = <T extends { status?: QuestionStatus, remindedAt: Date | null }>(question: T) => {
+export const getRemindedLabel = <T extends { status?: QuestionStatus; remindedAt: Date | null }>(
+	question: T
+) => {
 	return question.status == 'approved' && question.remindedAt
 		? `Herinnering gestuurd op ${formatDateLong(question.remindedAt)}`
-		: ''
+		: '';
+};
+
+export type QuestionFollowersType = {
+	followers: number;
+	isFollowing: boolean;
 };

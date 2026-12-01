@@ -3,6 +3,7 @@ import { db, schema } from '$lib/server/db';
 import { parseQuestionSearch, QUESTIONS_PER_PAGE } from '$lib/search';
 import { searchQuestions } from './questions';
 import { createPolitician, createUser } from '$lib/test-utils';
+import { follow } from '../follows';
 
 async function insertQuestion(
 	askerId: string,
@@ -289,5 +290,32 @@ describe('searchQuestions', () => {
 		expect(firstPage.total).toBe(3);
 		expect(secondPage.questions).toHaveLength(1);
 		expect(secondPage.total).toBe(3);
+	});
+
+	test('has information about followers', async () => {
+		const { politicianUser } = await createPolitician();
+		const askerA = await createUser('Vera1 Vraagsteller1');
+		const askerB = await createUser('Vera2 Vraagsteller2');
+		const approved1 = await insertQuestion(askerA.id, politicianUser.id);
+		const approved2 = await insertQuestion(askerA.id, politicianUser.id);
+		await follow(approved1.slug, askerB.id);
+
+		const anonymous = await runSearch('');
+		expect(anonymous.questions).toMatchObject([
+			{slug: approved2.slug, isAsker: false, followers: null},
+			{slug: approved1.slug, isAsker: false, followers: { followers: 1, isFollowing: false }}
+		]);
+
+		const owner = await runSearch('', askerA.id);
+		expect(owner.questions).toMatchObject([
+			{slug: approved2.slug, isAsker: true, followers: null},
+			{slug: approved1.slug, isAsker: true, followers: { followers: 1, isFollowing: false }}
+		]);
+
+		const otherUser = await runSearch('', askerB.id);
+		expect(otherUser.questions).toMatchObject([
+			{slug: approved2.slug, isAsker: false, followers: null},
+			{slug: approved1.slug, isAsker: false, followers: { followers: 1, isFollowing: true }}
+		]);
 	});
 });

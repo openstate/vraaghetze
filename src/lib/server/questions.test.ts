@@ -10,6 +10,7 @@ import {
 } from '$lib/test-utils';
 import { createQuestion, timeDiff } from '$e2e/test-utils';
 import { DAY_MS } from '$lib/general';
+import { follow } from './follows';
 
 const testEnv = vi.hoisted(() => ({
 	DIVERSION_EMAIL: '',
@@ -360,7 +361,7 @@ describe('visibility', () => {
 		const approved = await insertQuestion(asker, politicianUser);
 		await insertQuestion(asker, politicianUser, { status: 'pending' });
 
-		const list = await questions.listForPolitician(politician.slug, 10);
+		const list = await questions.listForPolitician(politician.slug, 10, null);
 
 		expect(list.map((row) => row.slug)).toEqual([approved.slug]);
 	});
@@ -493,5 +494,34 @@ describe('question ownership', () => {
 		await questions.disownQuestion(verified.slug, asker.id);
 		expect(await getQuestionBySlug(unverified.slug)).toBeUndefined();
 		expect(await getQuestionBySlug(verified.slug)).toBeDefined();
+	});
+});
+
+describe('listForPolitician', async () => {
+	test('has information about followers', async () => {
+		const { politician, politicianUser } = await createPolitician();
+		const askerA = await createUser('Vera1 Vraagsteller1');
+		const askerB = await createUser('Vera2 Vraagsteller2');
+		const approved1 = await insertQuestion(askerA, politicianUser);
+		const approved2 = await insertQuestion(askerA, politicianUser);
+		await follow(approved1.slug, askerB.id);
+
+		const anonymous = await questions.listForPolitician(politician.slug, 10, null);
+		expect(anonymous).toMatchObject([
+			{slug: approved2.slug, isAsker: false, followers: null},
+			{slug: approved1.slug, isAsker: false, followers: { followers: 1, isFollowing: false }}
+		]);
+
+		const owner = await questions.listForPolitician(politician.slug, 10, askerA.id);
+		expect(owner).toMatchObject([
+			{slug: approved2.slug, isAsker: true, followers: null},
+			{slug: approved1.slug, isAsker: true, followers: { followers: 1, isFollowing: false }}
+		]);
+
+		const otherUser = await questions.listForPolitician(politician.slug, 10, askerB.id);
+		expect(otherUser).toMatchObject([
+			{slug: approved2.slug, isAsker: false, followers: null},
+			{slug: approved1.slug, isAsker: false, followers: { followers: 1, isFollowing: true }}
+		]);
 	});
 });

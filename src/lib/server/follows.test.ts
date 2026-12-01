@@ -151,11 +151,11 @@ describe('unfollow', () => {
 
 		const removed = await follows.unfollow(question.slug, follower.id);
 
-		expect(removed).toBe(true);
+		expect(removed).toMatchObject({ unfollowed: true });
 		expect(await listFollows(question.id)).toHaveLength(0);
 	});
 
-	test('removes an answered question from the bookmarks', async () => {
+	test('does not allow to unfollow an already answered question', async () => {
 		const { politicianUser } = await createPolitician();
 		const asker = await createUser('Vera Vraagsteller');
 		const follower = await createUser('Fatima Volger');
@@ -163,7 +163,7 @@ describe('unfollow', () => {
 		await follows.follow(question.slug, follower.id);
 		await insertAnswer(question.id, politicianUser.id);
 
-		expect(await follows.unfollow(question.slug, follower.id)).toBe(true);
+		expect(await follows.unfollow(question.slug, follower.id)).toMatchObject({ error: "already-answered" });
 	});
 
 	test('leaves the follows of others alone', async () => {
@@ -174,7 +174,7 @@ describe('unfollow', () => {
 		const question = await insertQuestion(asker.id, politicianUser.id);
 		await follows.follow(question.slug, follower.id);
 
-		expect(await follows.unfollow(question.slug, stranger.id)).toBe(false);
+		expect(await follows.unfollow(question.slug, stranger.id)).toMatchObject({ unfollowed: false });
 		expect(await listFollows(question.id)).toHaveLength(1);
 	});
 });
@@ -241,5 +241,21 @@ describe('listForUser', () => {
 		const followed = await follows.listForUser(follower.id);
 
 		expect(followed.map((question) => question.slug)).toEqual([question.slug]);
+	});
+
+	test('has information about followers', async () => {
+		const { politicianUser } = await createPolitician();
+		const askerA = await createUser('Vera1 Vraagsteller1');
+		const askerB = await createUser('Vera2 Vraagsteller2');
+		const approved1 = await insertQuestion(askerA.id, politicianUser.id);
+		await follows.follow(approved1.slug, askerB.id);
+
+		const owner = await follows.listForUser(askerA.id);
+		expect(owner).toMatchObject([]);
+
+		const otherUser = await follows.listForUser(askerB.id);
+		expect(otherUser).toMatchObject([
+			{slug: approved1.slug, isAsker: false, followers: { followers: 1, isFollowing: true }}
+		]);
 	});
 });

@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { deserialize } from '$app/forms';
 	import cardDoodle from '$lib/assets/card-doodle.webp';
 	import Avatar from '$lib/components/avatar.svelte';
 	import { formatDateLong } from '$lib/date-time';
 	import type { QuestionStatus } from '$lib/moderation';
 	import { getRemindedLabel } from '$lib/questions';
-	import FollowInfo from './follow-info.svelte';
+	import type { QuestionFollowersType } from '$lib/questions';
+	import FollowButton, { type FollowActionType } from './follow-button.svelte';
 
 	type Question = {
 		slug: string;
@@ -19,17 +21,22 @@
 		fraction: string | null;
 		fractionName: string | null;
 		answer: { body: string; createdAt: Date } | null;
-		followers: number;
+		followers?: QuestionFollowersType | null;
+		isAsker?: boolean;
 	};
 
-	let { question, featured = false }: { question: Question; featured?: boolean } = $props();
+	let {
+		question,
+		isSignedIn,
+		featured = false
+	}: { question: Question; isSignedIn: boolean; featured?: boolean } = $props();
 
 	const recipientLabel = $derived(
 		question.status === 'pending'
 			? 'Wacht op moderatie, gesteld aan'
 			: question.status === 'pending-wrong-politician'
 				? 'Andere politicus voorgesteld, gesteld aan'
-				:question.status === 'rejected'
+				: question.status === 'rejected'
 					? 'Afgewezen, was gesteld aan'
 					: question.answer
 						? 'Antwoord van'
@@ -42,7 +49,30 @@
 	const questionHref = $derived(resolve('/vragen/[slug]', { slug: question.slug }));
 	const politicianHref = $derived(resolve('/politici/[slug]', { slug: question.politicianSlug }));
 
-	const followers = $derived(Number.isNaN(question.followers) ? 0 : question.followers + 1);
+	let followers = $derived(
+		question.followers && question.followers.followers ? question.followers.followers + 1 : 0
+	);
+	const canFollow = $derived(
+		!question.isAsker && !!(question.status === 'approved')
+	);
+	let isFollowing = $derived(!!question.followers?.isFollowing);
+
+	const showFollowButton = $derived(question.status === 'approved' || followers > 1);
+
+	const handleSubmit = async (questionSlug: string, action: FollowActionType) => {
+		const url = `${resolve('/vragen')}/${questionSlug}` + (action == 'unfollow' ?  '?/ontvolgen' : '?/volgen');
+		const response = await fetch(
+			url,
+			{
+				method: 'POST',
+				body: {} as BodyInit
+			});
+		const result = deserialize(await response.text());
+		if (result.type == 'success') {
+			followers = result.data?.followers as number;
+			isFollowing = result.data?.isFollowing as boolean;
+		}
+	};
 </script>
 
 <article class="@container h-full overflow-hidden rounded bg-osf-canvas-100">
@@ -103,7 +133,7 @@
 				</p>
 			{/if}
 
-			<div class="sm:flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+			<div class="flex-wrap items-center justify-between gap-x-4 gap-y-3 sm:flex">
 				<div class="flex min-w-0 flex-1 items-center gap-3">
 					<a href={politicianHref} class="shrink-0" aria-hidden="true" tabindex="-1">
 						<Avatar
@@ -128,11 +158,15 @@
 						{/if}
 					</div>
 				</div>
-				<div class="flex max-sm:mt-4 max-sm:ml-auto justify-end">
-					{#if followers > 1}
-						<FollowInfo
-							followers={followers}
-							questionStatus={question.status ?? 'approved'}
+				<div class="flex justify-end gap-3 max-sm:mt-4 max-sm:ml-auto">
+					{#if showFollowButton}
+						<FollowButton
+							{followers}
+							{isFollowing}
+							{isSignedIn}
+							{canFollow}
+							questionStatus={question.status}
+							buttonClicked={(action: FollowActionType) => handleSubmit(question.slug, action)}
 						/>
 					{/if}
 					<a

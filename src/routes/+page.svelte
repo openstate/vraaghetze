@@ -134,7 +134,7 @@
 
 	<div class="md:col-span-2">
 		{#if featuredQuestion}
-			<QuestionCard question={featuredQuestion} featured />
+			<QuestionCard question={featuredQuestion} isSignedIn={!!data.user} featured />
 		{:else}
 			<p class="text-osf-canvas-500">Er zijn nog geen beantwoorde vragen.</p>
 		{/if}
@@ -143,7 +143,7 @@
 	<ul class="mt-4 grid gap-4 md:col-span-2 md:grid-cols-3">
 		{#each otherQuestions as question (question.slug)}
 			<li>
-				<QuestionCard {question} featured />
+				<QuestionCard {question} isSignedIn={!!data.user} featured />
 			</li>
 		{/each}
 	</ul>

@@ -19,6 +19,8 @@ import { splitWords } from '$lib/server/search';
 import { slugify, slugifyUnique } from '$lib/server/utils/slug';
 import { hasPermission } from '$lib/permissions';
 import type { AnswerStatus, QuestionStatus } from '$lib/moderation';
+import type { QuestionFollowersType } from '$lib/questions';
+import { getFollowersInformation } from './follows';
 
 export const politicianUser = alias(schema.user, 'politicianUser');
 export const newerAnswer = alias(schema.answer, 'newerAnswer');
@@ -75,6 +77,30 @@ export const nestAnswer = <Row extends AnswerRowLimited>(rows: Row[]) =>
 				: { body: answerBody, createdAt: answerCreatedAt }
 	}));
 
+type QuestionIdLimited = {
+	questionId: string;
+};
+
+// fold the follow columns into a nested object, null when not following
+export const nestFollow = <Row extends QuestionIdLimited>(
+	rows: Row[],
+	followers: (QuestionFollowersType & {questionId: string})[]
+) => {
+	const followersDict = Object.fromEntries(
+		followers.map(({ questionId, ...rest }) => [questionId, rest])
+	);
+	return rows.map(({ questionId, ...question }) => ({
+		...question,
+		followers:
+			questionId in followersDict
+				? {
+						followers: followersDict[questionId].followers,
+						isFollowing: followersDict[questionId].isFollowing
+					}
+				: null
+	}));
+};
+
 // what a question card renders, wherever questions are listed
 export const cardColumns = {
 	slug: schema.question.slug,
@@ -91,9 +117,14 @@ export const cardColumns = {
 };
 
 // the public record of what this politician was asked
-export async function listForPolitician(slug: string, limit: number) {
+export async function listForPolitician(slug: string, limit: number, viewerId: string | null) {
 	const rows = await db
-		.select(cardColumns)
+		.select({
+			...cardColumns,
+			isAsker: sql<boolean>`coalesce(${schema.question.userId} = ${viewerId}, false)`,
+			questionId: schema.question.id,
+			followers: db.$count(schema.questionFollow, eq(schema.questionFollow.questionId, schema.question.id)).as('followers')
+		})
 		.from(schema.question)
 		.innerJoin(schema.user, eq(schema.question.userId, schema.user.id))
 		.innerJoin(politicianUser, eq(schema.question.assigneeId, politicianUser.id))
@@ -109,7 +140,10 @@ export async function listForPolitician(slug: string, limit: number) {
 		.orderBy(desc(schema.question.createdAt))
 		.limit(limit);
 
-	return nestAnswer(rows);
+	const questionIds = rows.map(row => row.questionId);
+	const followers = await getFollowersInformation(questionIds, viewerId);
+
+	return nestFollow(nestAnswer(rows), followers);
 }
 
 // the homepage showcase, so only publicly answered questions, the freshest answer first
@@ -321,7 +355,13 @@ export async function statsForPolitician(slug: string) {
 export async function listForUser(userId: string) {
 	const rows = await db
 		// the owner's own list is the one place a card also shows the moderation status
-		.select({ ...cardColumns, status: schema.question.status })
+		.select({
+			...cardColumns,
+			status: schema.question.status,
+			isAsker: sql<boolean>`true`,
+			questionId: schema.question.id,
+			followers: db.$count(schema.questionFollow, eq(schema.questionFollow.questionId, schema.question.id)).as('followers')
+		 })
 		.from(schema.question)
 		.innerJoin(schema.user, eq(schema.question.userId, schema.user.id))
 		.innerJoin(politicianUser, eq(schema.question.assigneeId, politicianUser.id))
@@ -332,7 +372,10 @@ export async function listForUser(userId: string) {
 		.where(eq(schema.question.userId, userId))
 		.orderBy(desc(schema.question.createdAt));
 
-	return nestAnswer(rows);
+	const questionIds = rows.map(row => row.questionId);
+	const followers = await getFollowersInformation(questionIds, userId);
+
+	return nestFollow(nestAnswer(rows), followers);
 }
 
 export type QuestionType = {
@@ -551,10 +594,7 @@ export async function getStatus(questionId: string) {
 }
 
 export async function getQuestion(questionId: string) {
-	const result = await db
-		.select()
-		.from(schema.question)
-		.where(eq(schema.question.id, questionId));
+	const result = await db.select().from(schema.question).where(eq(schema.question.id, questionId));
 
 	return result[0];
 }
@@ -583,7 +623,7 @@ export async function updatePolitician(
 	fractionId: string,
 	tx?: Transaction
 ) {
-	const [question] =  await (tx ?? db)
+	const [question] = await (tx ?? db)
 		.update(schema.question)
 		.set({ assigneeId: userId, assigneeFractionId: fractionId, referenceDate: new Date() })
 		.where(eq(schema.question.id, questionId))

@@ -112,7 +112,7 @@
 				<ul class="grid gap-4">
 					{#each data.questions as question (question.slug)}
 						<li>
-							<QuestionCard {question} />
+							<QuestionCard {question} isSignedIn={!!data.user} />
 						</li>
 					{/each}
 				</ul>

@@ -8,7 +8,6 @@
 	import QuestionCard from '$lib/components/question-card.svelte';
 	import AnswerPolitician from '$lib/components/answer-politician.svelte';
 	import { formatDateLong } from '$lib/date-time';
-	import FollowInfo from '$lib/components/follow-info.svelte';
 
 	let { data } = $props();
 
@@ -21,6 +20,8 @@
 	);
 
 	const canFollow = $derived(!data.question.isAsker && (!data.answer || data.isFollowing));
+
+	const showFollowButton = $derived(data.question.status === 'approved' || data.followers > 1);
 </script>
 
 <Page width="wide">
@@ -110,19 +111,13 @@
 			<hr class="mx-6 my-3 border-osf-canvas-200 sm:mx-8" />
 
 			{#snippet followButton()}
-				{#if data.question.status === 'approved'}
+				{#if showFollowButton}
 					<div class="max-sm:ml-auto">
 						<FollowButton
 							followers={data.followers}
 							isFollowing={data.isFollowing}
 							isSignedIn={!!data.user}
 							{canFollow}
-						/>
-					</div>
-				{:else if data.question.status === 'answered'}
-					<div class="max-sm:ml-auto">
-						<FollowInfo
-							followers={data.followers}
 							questionStatus={data.question.status}
 						/>
 					</div>
@@ -220,7 +215,7 @@
 				<ul class="grid gap-4">
 					{#each data.related as question (question.slug)}
 						<li>
-							<QuestionCard {question} />
+							<QuestionCard {question} isSignedIn={!!data.user} />
 						</li>
 					{/each}
 				</ul>

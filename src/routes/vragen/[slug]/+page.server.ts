@@ -141,16 +141,27 @@ export const actions = {
 			});
 		}
 
-		return { followed: true };
+		const { followers, isFollowing } = await follows.countForQuestionslug(slug, locals.user.id);
+		return { followed: true, followers, isFollowing} ;
 	},
 	ontvolgen: async ({ params, locals }) => {
 		if (!locals.user) error(401, 'Log in om deze vraag niet meer te volgen.');
 
 		const slug = slugify(params.slug); // Early links sent out were followed by a . ('dot') - this ensures that the question is found
 
-		await follows.unfollow(slug, locals.user.id);
+		const unfollowed = await follows.unfollow(slug, locals.user.id);
 
-		return { unfollowed: true };
+		if ('error' in unfollowed) {
+			return fail(400, {
+				error:
+					unfollowed.error === 'already-answered'
+						? 'Deze vraag is al beantwoord.'
+						: 'Er is een onbekende fout opgetreden.'
+			});
+		}
+
+		const { followers, isFollowing } = await follows.countForQuestionslug(slug, locals.user.id);
+		return { unfollowed: true, followers, isFollowing };
 	},
 	kamerlid_wijzigen: async ({ params, locals, request }) => {
 		const slug = slugify(params.slug); // Early links sent out were followed by a . ('dot') - this ensures that the question is found

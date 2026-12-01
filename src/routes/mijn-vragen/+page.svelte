@@ -34,7 +34,7 @@
 		<ul class="grid gap-4">
 			{#each questions as question (question.slug)}
 				<li>
-					<QuestionCard {question} />
+					<QuestionCard {question} isSignedIn={!!data.user} />
 				</li>
 			{/each}
 		</ul>
@@ -52,7 +52,7 @@
 		<ul class="grid gap-4">
 			{#each followed as question (question.slug)}
 				<li>
-					<QuestionCard {question} />
+					<QuestionCard {question} isSignedIn={!!data.user} />
 				</li>
 			{/each}
 		</ul>

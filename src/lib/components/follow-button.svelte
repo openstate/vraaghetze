@@ -3,20 +3,58 @@
 	import { enhance } from '$app/forms';
 	import Button from '$lib/components/button.svelte';
 	import { resolve } from '$app/paths';
+	import type { QuestionStatus } from '$lib/moderation';
 
-	type Props = { followers: number; isFollowing: boolean; isSignedIn: boolean; canFollow: boolean };
+	export type FollowActionType = 'follow' | 'unfollow';
 
-	let { followers, isFollowing, isSignedIn, canFollow }: Props = $props();
+	type Props = {
+		followers: number;
+		isFollowing: boolean;
+		isSignedIn: boolean;
+		canFollow: boolean;
+		questionStatus: QuestionStatus | undefined;
+		// forms cannot be nested, so when on the questions list we don't use a form here but call buttonClicked
+		buttonClicked?: (action: FollowActionType) => void;
+	};
 
-	const followerLabel = $derived(followers === 1 ? '1 volger' : `${followers} volgers`);
+	let {
+		followers,
+		isFollowing,
+		isSignedIn,
+		canFollow,
+		questionStatus,
+		buttonClicked
+	}: Props = $props();
 
-	const followAction = $derived(isFollowing ? 'Ontvolg deze vraag' : 'Volg deze vraag ');
+	const followerLabel = $derived(followers <= 1 ? 'volgen' : `${followers} volgers`);
+
+	const followersTitle = $derived(
+		questionStatus == 'answered'
+			? `Er waren ${followers} personen geïnteresseerd in het antwoord op deze vraag.`
+			: followers <= 1
+				? ''
+				: `Er zijn ${followers} personen geïnteresseerd in het antwoord op deze vraag.`
+	);
+	const followAction = $derived(
+		canFollow
+			? (isFollowing ? `${followersTitle} Klik om deze vraag te ontvolgen.` : `${followersTitle} Klik om deze vraag te volgen.`)
+			: questionStatus == 'answered' && isFollowing
+				? `Je volgde deze vraag. ${followersTitle}`
+				: `${followersTitle}`
+	);
 </script>
-
 {#if !canFollow}
-	<Button variant="secondary" icon="mdi--bell-outline" disabled>
-		{followerLabel}
-	</Button>
+	{#if followers > 1}
+		<Button
+			variant={isFollowing ? 'primary' : 'secondary'}
+			icon="mdi--bell-outline"
+			disabled
+			title={followAction}
+			aria-label={followAction}
+		>
+			{followerLabel}
+		</Button>
+	{/if}
 {:else if !isSignedIn}
 	<Dialog.Root>
 		<Dialog.Trigger>
@@ -26,7 +64,7 @@
 					variant="secondary"
 					icon="mdi--bell-outline"
 					title={followAction}
-					aria-label="{followAction}, {followerLabel}"
+					aria-label={followAction}
 				>
 					{followerLabel}
 				</Button>
@@ -61,6 +99,17 @@
 			</Dialog.Content>
 		</Dialog.Portal>
 	</Dialog.Root>
+{:else if buttonClicked}
+	<Button
+		type="submit"
+		variant={isFollowing ? 'primary' : 'secondary'}
+		icon={isFollowing ? 'mdi--bell' : 'mdi--bell-outline'}
+		title={followAction}
+		aria-label={followAction}
+		onclick={() => buttonClicked(isFollowing ? 'unfollow' : 'follow')}
+	>
+		{followerLabel}
+	</Button>
 {:else}
 	<form method="POST" action={isFollowing ? '?/ontvolgen' : '?/volgen'} use:enhance>
 		<Button
@@ -68,7 +117,7 @@
 			variant={isFollowing ? 'primary' : 'secondary'}
 			icon={isFollowing ? 'mdi--bell' : 'mdi--bell-outline'}
 			title={followAction}
-			aria-label="{followAction}, {followerLabel}"
+			aria-label={followAction}
 		>
 			{followerLabel}
 		</Button>
