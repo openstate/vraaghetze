@@ -43,7 +43,7 @@ export function question2Details(row: QuestionDetailsType) {
 			const answer = row.answers.filter(
 				(a) => a.status === 'approved'
 			)[0];
-			if (answer.receivedFrom) {
+			if (answer.receivedFrom && row.sentTo != answer.receivedFrom) {
 				extra = [...extra, ['Andere afzender', `Let op: antwoord afkomstig van ${answer.receivedFrom} (vraag was verstuurd naar ${row.sentTo})`]];
 			}
 		}
