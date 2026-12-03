@@ -654,12 +654,6 @@ const strays: {
 		text: 'Nog een kleine aanvulling op mijn eerdere antwoord.'
 	},
 	{
-		reason: 'Afzender is niet het Kamerlid',
-		status: 'ignored_different_sender',
-		from: 'voorlichting@tweedekamer.nl',
-		text: 'Namens het Kamerlid stuur ik u onderstaand antwoord.'
-	},
-	{
 		// the last check before an answer is written, so this one has to be the Kamerlid
 		reason: 'Leeg antwoord',
 		status: 'ignored',

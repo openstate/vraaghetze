@@ -87,20 +87,6 @@ const createQuestionPendingWrongPolitician = async (options: CreateType) => {
 	);
 };
 
-const createQuestionIgnoredDifferentSender = async (options: CreateType) => {
-	const createdAt = options.overdue ? createdAtOverdue() : createdAtRecent();
-	const { question } = await insertQuestionAndModerationAction(
-		// p.s. status=approved
-		options.asker,
-		options.politicianUser,
-		options.moderator!,
-		{ createdAt: createdAt, referenceDate: createdAt },
-		{ createdAt: createdAt }
-	);
-	const email = makeEmail(options.politicianUser.email, question.emailToken);
-	await createInboxRow(email, 'ignored_different_sender');
-};
-
 const createQuestionAnswerPending = async (options: CreateType) => {
 	const { question } = await createQuestionApproved(options);
 	await createAnswer(question, options.politicianUser.email);
@@ -162,10 +148,10 @@ const createQuestionAlreadyReminded = async (options: CreateType) => {
 
 describe('reminder stats', () => {
 	test('return the correct numbers for reminders', async () => {
-		const EXPECTED_N_NOT_ANSWERED = 36;
-		const EXPECTED_N_OVERDUE = 25;
+		const EXPECTED_N_NOT_ANSWERED = 33;
+		const EXPECTED_N_OVERDUE = 23;
 		const EXPECTED_N_TO_REMIND = 9;
-		const EXPECTED_N_NO_REMINDER = 12;
+		const EXPECTED_N_NO_REMINDER = 10;
 		const EXPECTED_N_ALREADY_REMINDED = 2;
 		const EXPECTED_N_UNVERIFIED = 2;
 		const reminderDate = new Date(Date.now() - SEND_REMINDER_AFTER);
@@ -196,15 +182,6 @@ describe('reminder stats', () => {
 		}); // NA
 		await createQuestionPendingWrongPolitician({ asker, politicianUser, moderator, overdue: true }); // NA, O, NR
 		await createQuestionPendingWrongPolitician({ asker, politicianUser, moderator, overdue: true }); // NA, O, NR
-
-		await createQuestionIgnoredDifferentSender({
-			asker,
-			politicianUser,
-			moderator,
-			overdue: false
-		}); // NA
-		await createQuestionIgnoredDifferentSender({ asker, politicianUser, moderator, overdue: true }); // NA, O, NR
-		await createQuestionIgnoredDifferentSender({ asker, politicianUser, moderator, overdue: true }); // NA, O, NR
 
 		await createQuestionAnswerPending({ asker, politicianUser, moderator, overdue: false }); // NA
 		await createQuestionAnswerPending({ asker, politicianUser, moderator, overdue: true }); // NA, O, NR

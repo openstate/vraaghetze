@@ -87,8 +87,7 @@ export const inboxIgnoreReasons = [
 	'ignored',
 	'ignored_dkim_failure',
 	'ignored_question_not_approved',
-	'ignored_question_already_answered',
-	'ignored_different_sender'
+	'ignored_question_already_answered'
 ] as const;
 const inboxOtherReasons = ['received', 'processed', 'failed'] as const;
 export const inboxStatuses = [...inboxIgnoreReasons, ...inboxOtherReasons];
@@ -103,7 +102,6 @@ export const inboxStatusTitles = (extended?: boolean) => {
 		ignored_dkim_failure: `Genegeerde e-mail${extended ? ' (dkim)' : ''}`,
 		ignored_question_not_approved: `Genegeerde e-mail${extended ? ' (afgewezen)' : ''}`,
 		ignored_question_already_answered: `Genegeerde e-mail${extended ? ' (al beantwoord)' : ''}`,
-		ignored_different_sender: `Genegeerde e-mail${extended ? ' (andere afzender)' : ''}`,
 		failed: 'Mislukte e-mail'
 	} satisfies Record<InboxStatus, string>;
 }

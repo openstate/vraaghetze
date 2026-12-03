@@ -62,8 +62,7 @@
 			['Status', inboxStatusPills[row.status].label],
 			['Reden', row.reason],
 			['Ontvangen op', row.receivedAt],
-			['Afgehandeld op', row.processedAt],
-			['ActionableDifferentSender', row.status == 'ignored_different_sender', true]
+			['Afgehandeld op', row.processedAt]
 		] satisfies Detail[];
 	}
 </script>

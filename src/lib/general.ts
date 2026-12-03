@@ -22,14 +22,6 @@ export class HTMLAnswers {
 	}
 }
 
-export class HTMLInboxRows {
-	public value: (typeof schema.inbox.$inferSelect)[];
-
-	constructor(value: (typeof schema.inbox.$inferSelect)[]) {
-		this.value = value;
-	}
-}
-
 export const safeReturnTo = (urlString: string | null) => {
 	if (!urlString) return undefined;
 

@@ -1,15 +1,13 @@
 <script lang="ts">
 	import { Dialog } from 'bits-ui';
 	import { formatDateTime } from '$lib/date-time';
-	import { HTMLModerationActions, HTMLAnswers, HTMLInboxRows } from '$lib/general';
-	import DetailsDialogDifferentSender from './details-dialog-different-sender.svelte';
+	import { HTMLModerationActions, HTMLAnswers } from '$lib/general';
 	import DetailsDialogChangePolitician from './details-dialog-change-politician.svelte';
 	import { type Detail } from '$lib/questions';
 	import OneModerationAction from '$routes/modereren/vragen/one_moderation_action.svelte';
 	import OneAnswer from '$routes/modereren/vragen/one_answer.svelte';
 	import { resolve } from '$app/paths';
 	import type { ListInboxType, ListOutboxType, QuestionDetailsType } from '$lib/server/moderation';
-	import OneInboxRow from '$routes/modereren/vragen/one_inbox_row.svelte';
 
 	type Props = {
 		title: string;
@@ -28,9 +26,6 @@
 	// svelte-ignore state_referenced_locally
 	let details: Detail[] = $state(typeof questionDetails === 'object' ? questionDetails : []);
 
-	const actionableDifferentSender = $derived(
-		allowActionable && details.find((c) => c[0] == 'ActionableDifferentSender')?.[1]
-	);
 	const actionableChangePolitician = $derived(
 		allowActionable && details.find((c) => c[0] == 'ActionableChangePolitician')?.[1]
 	);
@@ -53,7 +48,7 @@
 		});
 	} else if (!detailId) {
 		detailId =
-			(((actionableDifferentSender || actionableChangePolitician) &&
+			((actionableChangePolitician &&
 				details.find((c) => c[0] == 'Id')?.[1]) as string) || '';
 	}
 
@@ -93,7 +88,6 @@
 					{@const isArray =
 						value instanceof HTMLModerationActions
 							|| value instanceof HTMLAnswers
-							|| value instanceof HTMLInboxRows
 					}
 					{@const doShow = isArray && value.value.length > 0 || !isArray}
 					{#if doShow}
@@ -123,16 +117,6 @@
 										</tbody>
 									</table>
 								{/if}
-							{:else if value instanceof HTMLInboxRows}
-								{#if value.value.length > 0}
-									<table class="history table-auto text-sm">
-										<tbody>
-											{#each value.value as inboxRow (inboxRow.id)}
-												<OneInboxRow {inboxRow} />
-											{/each}
-										</tbody>
-									</table>
-								{/if}
 							{:else}
 								{value instanceof Date ? formatDateTime(value) : value}
 							{/if}
@@ -140,9 +124,6 @@
 					{/if}
 				{/each}
 			</dl>
-			{#if actionableDifferentSender}
-				<DetailsDialogDifferentSender bind:isOpen inboxId={detailId ?? ''} />
-			{/if}
 			{#if actionableChangePolitician}
 				<DetailsDialogChangePolitician bind:isOpen {data} />
 			{/if}

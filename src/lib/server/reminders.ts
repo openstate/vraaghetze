@@ -198,7 +198,6 @@ export const remindersOverdue = async (reminderDate: Date) => {
 const remindersToRemindFilter = async <T extends PgSelect>(q: T, reminderDate: Date) => {
 	// All approved and overdue questions, except:
 	// 	- with an non-rejected answer
-	//  - with an inbox entry with status ignored_different_sender
 	const pendingAnswerQuery = db
 		.select({ id: pendingAnswer.id })
 		.from(pendingAnswer)
@@ -211,13 +210,6 @@ const remindersToRemindFilter = async <T extends PgSelect>(q: T, reminderDate: D
 
 	const result = await q
 		.leftJoin(schema.answer, latestAnswerModeratorView)
-		.leftJoin(
-			schema.inbox,
-			and(
-				eq(schema.inbox.token, schema.question.emailToken),
-				eq(schema.inbox.status, 'ignored_different_sender')
-			)
-		)
 		.innerJoin(schema.user, eq(schema.question.userId, schema.user.id))
 		.innerJoin(politicianUser, eq(schema.question.assigneeId, politicianUser.id))
 		.leftJoin(schema.politician, eq(schema.politician.userId, schema.question.assigneeId))
@@ -226,8 +218,7 @@ const remindersToRemindFilter = async <T extends PgSelect>(q: T, reminderDate: D
 				eq(schema.question.status, 'approved'),
 				isNull(schema.question.remindedAt),
 				lt(schema.question.referenceDate, reminderDate),
-				notExists(pendingAnswerQuery),
-				isNull(schema.inbox.id)
+				notExists(pendingAnswerQuery)
 			)
 		);
 
@@ -260,18 +251,11 @@ export const remindersToRemind = async (reminderDate: Date) => {
 };
 
 const remindersOverdueNoReminderFilter1 = async <T extends PgSelect>(q: T, reminderDate: Date) => {
-	// Approved questions with an answer with status pending or with an inbox entry with status ignored_different_sender
+	// Approved questions with an answer with status pending
 	const result = await q
 		.leftJoin(
 			schema.answer,
 			and(eq(schema.answer.questionId, schema.question.id), eq(schema.answer.status, 'pending'))
-		)
-		.leftJoin(
-			schema.inbox,
-			and(
-				eq(schema.inbox.token, schema.question.emailToken),
-				eq(schema.inbox.status, 'ignored_different_sender')
-			)
 		)
 		.innerJoin(schema.user, eq(schema.question.userId, schema.user.id))
 		.innerJoin(politicianUser, eq(schema.question.assigneeId, politicianUser.id))
@@ -283,7 +267,6 @@ const remindersOverdueNoReminderFilter1 = async <T extends PgSelect>(q: T, remin
 				lt(schema.question.referenceDate, reminderDate),
 				or(
 					isNotNull(schema.answer.id),
-					isNotNull(schema.inbox.id),
 					isNotNull(schema.question.remindedAt)
 				)
 			)

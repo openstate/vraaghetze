@@ -28,7 +28,6 @@ import {
 	enqueueQuestionNotificationMail
 } from '$lib/server/email/templates';
 import {
-	getEmailToken,
 	getQuestion,
 	getQuestionBySlug,
 	getStatus,
@@ -384,14 +383,13 @@ export type QuestionDetailsType = {
 	createdAt: Date;
 	answers: (typeof schema.answer.$inferSelect)[];
 	moderationActions: ModerationActionDetailsType[];
-	inboxRows: (typeof schema.inbox.$inferSelect)[];
 	verifiedAt: Date | null;
 	remindedAt: Date | null;
 	answeredAt: Date | null;
 	answerStatus: AnswerStatus | null;
 };
 
-export const getQuestionDetails = async (questionId: string) => {
+export const getQuestionDetails = async (questionId: string): Promise<QuestionDetailsType> => {
 	const [question] = await db
 		.select({
 			id: schema.question.id,
@@ -431,20 +429,7 @@ export const getQuestionDetails = async (questionId: string) => {
 		.where(eq(schema.answer.questionId, questionId))
 		.orderBy(desc(schema.answer.createdAt));
 
-	const emailToken = await getEmailToken(questionId); // Do not include in question query - should not be exposed
-
-	const inboxRows = await db
-		.select()
-		.from(schema.inbox)
-		.where(
-			and(
-				eq(schema.inbox.token, emailToken ?? ''),
-				eq(schema.inbox.status, 'ignored_different_sender')
-			)
-		)
-		.orderBy(desc(schema.inbox.receivedAt));
-
-	const questionWithDetails = { ...question, moderationActions, answers, inboxRows } as QuestionDetailsType;
+	const questionWithDetails = { ...question, moderationActions, answers } as QuestionDetailsType;
 	return questionWithDetails;
 };
 
