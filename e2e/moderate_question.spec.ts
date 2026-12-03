@@ -1,12 +1,15 @@
 import { expect, signInAs, test } from './fixtures';
 import { testAsker, testModerator, testPolitician, testPoliticianUser } from './data';
-import { createQuestion, getEnqueuedMail, testBeforeEach } from './test-utils';
+import { createQuestion, getEnqueuedMail, e2eTestBeforeEach } from './test-utils';
 
 test.beforeEach(async ({ page }) => {
-	await testBeforeEach(page);
+	await e2eTestBeforeEach(page);
 });
 
-test('a moderator can propose a different politician before approval', async ({ context, page }) => {
+test('a moderator can propose a different politician before approval', async ({
+	context,
+	page
+}) => {
 	const title = 'Wat doet u tegen de wooncrisis?';
 	const body = 'In mijn gemeente staan mensen jaren op de wachtlijst voor een sociale huurwoning.';
 	const question = await createQuestion(testAsker, testPoliticianUser, { title, body });

@@ -1,11 +1,15 @@
 import { expect, signInAs, test } from './fixtures';
 import { testAsker, testModerator, testPoliticianUser } from './data';
-import { createQuestion, createAnswer, getLastModerationActionForAnswer, testBeforeEach } from './test-utils';
+import {
+	createQuestion,
+	createAnswer,
+	getLastModerationActionForAnswer,
+	e2eTestBeforeEach
+} from './test-utils';
 
 test.beforeEach(async ({ page }) => {
-	await testBeforeEach(page);
+	await e2eTestBeforeEach(page);
 });
-
 
 test('a moderator can approve an answer in the list', async ({ context, page }) => {
 	const question = await createQuestion(testAsker, testPoliticianUser);
@@ -118,7 +122,7 @@ test('a moderator can make a single redaction in the list', async ({ context, pa
 		replaceTexts: [replaceText],
 		original: answerBody,
 		redacted: redactedBody
-	})
+	});
 });
 
 test('a moderator can make a single redaction from the slug page', async ({ context, page }) => {
@@ -159,7 +163,7 @@ test('a moderator can make a single redaction from the slug page', async ({ cont
 		replaceTexts: [replaceText],
 		original: answerBody,
 		redacted: redactedBody
-	})
+	});
 });
 
 test('a moderator can make multiple redactions in the list', async ({ context, page }) => {
@@ -211,5 +215,5 @@ test('a moderator can make multiple redactions in the list', async ({ context, p
 		replaceTexts: [replaceText1, replaceText2],
 		original: answerBody,
 		redacted: redactedBody
-	})
+	});
 });

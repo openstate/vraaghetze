@@ -1,10 +1,10 @@
 import { expect, signInAs, test } from './fixtures';
 import { testAsker, testPoliticianUser } from './data';
 import { randomBytes } from 'node:crypto';
-import { getMagicLinkMail, testBeforeEach } from './test-utils';
+import { getMagicLinkMail, e2eTestBeforeEach } from './test-utils';
 
 test.beforeEach(async ({ page }) => {
-	await testBeforeEach(page);
+	await e2eTestBeforeEach(page);
 });
 
 test('a signed-in user can submit a question for moderation', async ({ context, page }) => {

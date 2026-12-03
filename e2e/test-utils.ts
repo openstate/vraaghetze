@@ -2,16 +2,26 @@ import { db, schema } from '$lib/server/db';
 import { readFileSync, writeFileSync } from 'fs';
 import { desc, eq } from 'drizzle-orm';
 import type { Page } from '@playwright/test';
-import { dedupKey, extractAddress, extractToken, isSenderVerified, type InboundEmail } from '$lib/server/email/parse-inbound';
+import {
+	dedupKey,
+	extractAddress,
+	extractToken,
+	isSenderVerified,
+	type InboundEmail
+} from '$lib/server/email/parse-inbound';
 import type { InboxStatus } from '$lib/moderation';
 import { randomUUID } from 'crypto';
 
-export const testBeforeEach = async (page: Page) => {
+export const unitTestBeforeEach = async () => {
 	await db.delete(schema.moderationAction);
 	await db.delete(schema.inbox);
 	await db.delete(schema.answer);
 	await db.delete(schema.question);
 	await db.delete(schema.session);
+};
+
+export const e2eTestBeforeEach = async (page: Page) => {
+	await unitTestBeforeEach();
 	await page.setViewportSize({ width: 1280, height: 1200 });
 };
 
@@ -21,7 +31,7 @@ export async function createQuestion(
 	overrides: Partial<typeof schema.question.$inferInsert> = {}
 ) {
 	const id = crypto.randomUUID();
-	const emailToken = overrides.status === 'approved' ? randomUUID() : null
+	const emailToken = overrides.status === 'approved' ? randomUUID() : null;
 
 	const [question] = await db
 		.insert(schema.question)
@@ -58,11 +68,16 @@ export async function createAnswer(
 		.returning();
 
 	if (answer.status === 'approved') {
-		await db.update(schema.question).set({ status: 'answered' }).where(eq(schema.question.id, question.id));
+		await db
+			.update(schema.question)
+			.set({ status: 'answered' })
+			.where(eq(schema.question.id, question.id));
 	}
 
-	const mail = makeEmail(sendingTo, question.emailToken, { subject: `Re: Uw vraag ${crypto.randomUUID()}` });
-	await createInboxRow(mail, "processed", answer.id);
+	const mail = makeEmail(sendingTo, question.emailToken, {
+		subject: `Re: Uw vraag ${crypto.randomUUID()}`
+	});
+	await createInboxRow(mail, 'processed', answer.id);
 
 	return answer;
 }
@@ -102,7 +117,12 @@ export function makeEmail(
 	};
 }
 
-export async function createInboxRow(email: InboundEmail, status?: InboxStatus, answerId?: string, bodyBytes?: Uint8Array) {
+export async function createInboxRow(
+	email: InboundEmail,
+	status?: InboxStatus,
+	answerId?: string,
+	bodyBytes?: Uint8Array
+) {
 	const [row] = await db
 		.insert(schema.inbox)
 		.values({

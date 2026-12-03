@@ -1,10 +1,18 @@
-import { describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db, schema } from '$lib/server/db';
 import * as reminders from './reminders';
 import { createModerationAction, createPolitician, createUser } from '$lib/test-utils';
-import { createAnswer, createInboxRow, createQuestion, makeEmail } from '$e2e/test-utils';
+import {
+	createAnswer,
+	createQuestion,
+	unitTestBeforeEach
+} from '$e2e/test-utils';
 import { SEND_REMINDER_AFTER_DAYS, DAY_MS, SEND_REMINDER_AFTER } from '$lib/general';
+
+beforeEach(async () => {
+	await unitTestBeforeEach();
+});
 
 const between = (min: number, max: number) => min + Math.random() * (max - min);
 
