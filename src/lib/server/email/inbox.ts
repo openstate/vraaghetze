@@ -51,7 +51,7 @@ export async function receiveInboundEmail(email: InboundEmail, bodyBytes: Uint8A
 	}
 }
 
-export async function processMail(mail: InboxRow, ignoreErrors: ignorableErrors[] = [], forceError?: {status: InboxIgnoreReason, reason: string}) {
+export async function processMail(mail: InboxRow, forceError?: {status: InboxIgnoreReason, reason: string}) {
 	const email = mail.payload;
 
 	if (forceError) {
@@ -105,17 +105,6 @@ export async function processMail(mail: InboxRow, ignoreErrors: ignorableErrors[
 			mail,
 			'ignored_question_already_answered',
 			`Vraag al beantwoord (id=${publishedAnswer.id})`
-		);
-	}
-
-	if (
-		mail.fromAddress !== resolveMailAddress(question.politicianEmail).toLowerCase() &&
-		!ignoreErrors.includes('wrong_sender')
-	) {
-		return settle(
-			mail,
-			'ignored_different_sender',
-			`Afzender is niet het Kamerlid (${mail.fromAddress} versus ${resolveMailAddress(question.politicianEmail).toLowerCase()})`
 		);
 	}
 

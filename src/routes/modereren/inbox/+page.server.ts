@@ -35,7 +35,7 @@ export const actions = {
 		const mail = await moderation.getInboxMail(result.data.inboxId);
 
 		if (result.data.action == 'process_anyway') {
-			const answerId = await processMail(mail, ['wrong_sender']);
+			const answerId = await processMail(mail);
 			if (answerId) {
 				const url =
 					resolve('/modereren/antwoorden/[slug]', { slug: answerId }) +
@@ -43,7 +43,7 @@ export const actions = {
 				redirect(303, url);
 			}
 		} else {
-			await processMail(mail, [], { status: 'ignored', reason: 'Handmatig genegeerd na status ignored_different_sender'});
+			await processMail(mail, { status: 'ignored', reason: 'Handmatig genegeerd na status ignored_different_sender'});
 			const message = `De mail van verkeerde afzender ${mail.fromAddress} wordt definitief genegeerd.`
 			setFlash({ type: 'neutral', message: message }, cookies);
 		}

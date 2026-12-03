@@ -214,16 +214,18 @@ describe('receiveInboundEmail', () => {
 		expect(stored.answerId).toBeNull();
 	});
 
-	test('ignores mail from someone other than the assigned politician', async () => {
+	test('processes mail from someone other than the assigned politician', async () => {
 		const { question } = await myCreateQuestionAndUsers();
 		const stranger = await createUser('Sjaak Stranger');
 
 		await receiveInboundEmail(makeEmail(stranger.email, question.emailToken), new Uint8Array());
 
 		const stored = await getInboxRow(stranger.email);
-		expect(stored.status).toBe('ignored_different_sender');
+		expect(stored.status).toBe('processed');
+		expect(stored.reason).toBeNull();
+		expect(stored.processedAt).not.toBeNull();
 		expect(stored.token).toBe(question.emailToken);
-		expect(stored.answerId).toBeNull();
+		expect(stored.answerId).not.toBeNull();
 	});
 
 	test('ignores mail with an empty reply text', async () => {
