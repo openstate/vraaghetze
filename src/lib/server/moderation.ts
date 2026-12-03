@@ -381,7 +381,8 @@ export type QuestionDetailsType = {
 	politicianName: string;
 	politicianSlug: string | null;
 	createdAt: Date;
-	answers: (typeof schema.answer.$inferSelect)[];
+	sentTo?: string;
+	answers: (typeof schema.answer.$inferSelect & { receivedFrom?: string })[];
 	moderationActions: ModerationActionDetailsType[];
 	verifiedAt: Date | null;
 	remindedAt: Date | null;
@@ -401,6 +402,7 @@ export const getQuestionDetails = async (questionId: string): Promise<QuestionDe
 			politicianName: politicianUser.name,
 			politicianSlug: schema.politician.slug,
 			createdAt: schema.question.createdAt,
+			sentTo: politicianUser.email,
 			verifiedAt: schema.question.verifiedAt,
 			remindedAt: schema.question.remindedAt,
 			answeredAt: schema.answer.createdAt,
@@ -424,8 +426,12 @@ export const getQuestionDetails = async (questionId: string): Promise<QuestionDe
 		.orderBy(desc(schema.moderationAction.createdAt));
 
 	const answers = await db
-		.select()
+		.select({
+			...getTableColumns(schema.answer),
+			receivedFrom: schema.inbox.fromAddress
+		})
 		.from(schema.answer)
+		.innerJoin(schema.inbox, eq(schema.answer.id, schema.inbox.answerId))
 		.where(eq(schema.answer.questionId, questionId))
 		.orderBy(desc(schema.answer.createdAt));
 

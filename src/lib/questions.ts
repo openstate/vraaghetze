@@ -38,6 +38,15 @@ export function question2Details(row: QuestionDetailsType) {
 		if (moderationAction) {
 			extra = [...extra, ['Beantwoord op', moderationAction.createdAt]];
 		}
+
+		if (row.sentTo) {
+			const answer = row.answers.filter(
+				(a) => a.status === 'approved'
+			)[0];
+			if (answer.receivedFrom) {
+				extra = [...extra, ['Andere afzender', `Let op: antwoord afkomstig van ${answer.receivedFrom} (vraag was verstuurd naar ${row.sentTo})`]];
+			}
+		}
 	}
 
 	if (row.remindedAt) {
