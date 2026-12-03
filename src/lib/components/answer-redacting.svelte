@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { BasicAnswerProps } from './answer.svelte';
+	import type { BasicAnswerProps } from './answer-moderating.svelte';
 	import Button from './button.svelte';
 	import Field from './field.svelte';
 

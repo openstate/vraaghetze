@@ -1,5 +1,5 @@
 <script lang="ts">
-	import Answer from '$lib/components/answer.svelte';
+	import AnswerModerating from '$lib/components/answer-moderating.svelte';
 	import { flip } from 'svelte/animate';
 
 	let { data, form } = $props();
@@ -15,7 +15,7 @@
 	<ul class="grid gap-6">
 		{#each data.queue as entry (entry.answer.id)}
 			<li class="overflow-auto" animate:flip={{ duration: 1000 }}>
-				<Answer answer={entry.answer} moderationActions={entry.moderationActions} politicians={data.politicians} commissions={data.commissions} {form} />
+				<AnswerModerating answer={entry.answer} moderationActions={entry.moderationActions} politicians={data.politicians} commissions={data.commissions} {form} />
 			</li>
 		{/each}
 	</ul>

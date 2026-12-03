@@ -86,6 +86,9 @@
 			<li><strong>Informeer vraagsteller</strong> Het antwoord wordt niet gepubliceerd maar de vraagsteller kan het antwoord zien (en krijgt een e-mail).</li>
 			<li><strong>Negeer</strong> Het antwoord wordt genegeerd.</li>
 			</ul>
+			{#if answer.sentTo != answer.receivedFrom}
+				<p class="mb-4 text-sm text-osf-shocking-pink">Let op: antwoord afkomstig van {answer.receivedFrom} (vraag was verstuurd naar {answer.sentTo})</p>
+			{/if}
 			{#if errorText}
 				<p class="mb-4 text-sm text-osf-shocking-pink">{errorText}</p>
 			{/if}

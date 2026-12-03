@@ -164,8 +164,8 @@ describe('redacting', () => {
 describe('default action, proposing other politician', () => {
 	test('stores information about politician selected by moderators', async () => {
 		const moderator = await createUser('Mo Moderator', { role: 'moderator' });
-		const { question, politician } = await createQuestionAndUsers({ status: 'approved' });
-		const answer = await createAnswer(question);
+		const { question, politician, politicianUser } = await createQuestionAndUsers({ status: 'approved' });
+		const answer = await createAnswer(question, politicianUser.email);
 		const otherPolitician = (await createPolitician('Other Politician')).politician;
 		const event = myMakeActionEvent(moderator, {
 			answerId: answer.id,
@@ -197,8 +197,8 @@ describe('default action, proposing other politician', () => {
 
 	test('does not normally send an email', async () => {
 		const moderator = await createUser('Mo Moderator', { role: 'moderator' });
-		const { question } = await createQuestionAndUsers({ status: 'approved' });
-		const answer = await createAnswer(question);
+		const { question, politicianUser } = await createQuestionAndUsers({ status: 'approved' });
+		const answer = await createAnswer(question, politicianUser.email);
 		const otherPolitician = (await createPolitician('Other Politician')).politician;
 		const event = myMakeActionEvent(moderator, {
 			answerId: answer.id,
@@ -215,8 +215,8 @@ describe('default action, proposing other politician', () => {
 
 	test('sends an email when requested', async () => {
 		const moderator = await createUser('Mo Moderator', { role: 'moderator' });
-		const { asker, question } = await createQuestionAndUsers({ status: 'approved' });
-		const answer = await createAnswer(question);
+		const { asker, question, politicianUser } = await createQuestionAndUsers({ status: 'approved' });
+		const answer = await createAnswer(question, politicianUser.email);
 		const { politician: otherPolitician, politicianUser: otherPoliticianUser} = await createPolitician('Other Politician');
 		const event = myMakeActionEvent(moderator, {
 			answerId: answer.id,
@@ -241,8 +241,8 @@ describe('default action, proposing other politician', () => {
 
 	test('requires a politician slug', async () => {
 		const moderator = await createUser('Mo Moderator', { role: 'moderator' });
-		const { question } = await createQuestionAndUsers({ status: 'approved' });
-		const answer = await createAnswer(question);
+		const { question, politicianUser } = await createQuestionAndUsers({ status: 'approved' });
+		const answer = await createAnswer(question, politicianUser.email);
 		const event = myMakeActionEvent(moderator, {
 			answerId: answer.id,
 			action: 'change-politician'
@@ -257,8 +257,8 @@ describe('default action, proposing other politician', () => {
 
 	test('validates that the slug exists', async () => {
 		const moderator = await createUser('Mo Moderator', { role: 'moderator' });
-		const { question } = await createQuestionAndUsers({ status: 'approved' });
-		const answer = await createAnswer(question);
+		const { question, politicianUser } = await createQuestionAndUsers({ status: 'approved' });
+		const answer = await createAnswer(question, politicianUser.email);
 		const event = myMakeActionEvent(moderator, {
 			answerId: answer.id,
 			selectedPoliticianSlug: 'just a non-existing slug',
@@ -274,8 +274,8 @@ describe('default action, proposing other politician', () => {
 
 	test('validates that the question status is approved', async () => {
 		const moderator = await createUser('Mo Moderator', { role: 'moderator' });
-		const { question } = await createQuestionAndUsers({ status: 'answered' });
-		const answer = await createAnswer(question);
+		const { question, politicianUser } = await createQuestionAndUsers({ status: 'answered' });
+		const answer = await createAnswer(question, politicianUser.email);
 		const otherPolitician = (await createPolitician('Other Politician')).politician;
 		const event = myMakeActionEvent(moderator, {
 			answerId: answer.id,
@@ -293,8 +293,8 @@ describe('default action, proposing other politician', () => {
 
 	test('validates that the politician accepts answers', async () => {
 		const moderator = await createUser('Mo Moderator', { role: 'moderator' });
-		const { question } = await createQuestionAndUsers({ status: 'approved' });
-		const answer = await createAnswer(question);
+		const { question, politicianUser } = await createQuestionAndUsers({ status: 'approved' });
+		const answer = await createAnswer(question, politicianUser.email);
 		const otherPolitician = (
 			await createPolitician('Other Politician', { acceptsQuestions: false })
 		).politician;

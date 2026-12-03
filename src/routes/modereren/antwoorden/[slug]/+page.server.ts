@@ -5,7 +5,7 @@ import type { Actions, PageServerLoad } from './$types';
 import { safeReturnTo } from '$lib/general';
 
 export const load: PageServerLoad = async ({ params }) => {
-	const [answer] = await moderation.getAnswerEnriched(params.slug);
+	const answer = await moderation.getAnswerEnriched(params.slug);
 	if (!answer) error(404, 'Antwoord niet gevonden');
 	return { answer: answer };
 };

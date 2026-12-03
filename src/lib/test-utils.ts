@@ -88,8 +88,8 @@ export async function createQuestionAndUsers(
 export async function createAnswerAndQuestion(
 	overrides: Partial<typeof schema.answer.$inferInsert> = {}
 ) {
-	const { question } = await createQuestionAndUsers({ status: 'approved' });
-	const answer = await createAnswer(question, overrides);
+	const { question, politicianUser } = await createQuestionAndUsers({ status: 'approved' });
+	const answer = await createAnswer(question, politicianUser.email, overrides);
 
 	return { answer, question };
 }
@@ -235,13 +235,6 @@ export async function getAnswerAudit(answerId: string) {
 		.select()
 		.from(schema.moderationAction)
 		.where(eq(schema.moderationAction.answerId, answerId));
-}
-
-export async function getVerificationForEmail(email: string) {
-	return db
-		.select()
-		.from(schema.verification)
-		.where(eq(schema.verification.value, `{"email":"${email}"}`));
 }
 
 export function createCookiesStub(initialCookies = {}) {

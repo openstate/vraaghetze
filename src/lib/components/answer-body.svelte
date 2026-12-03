@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import Avatar from '$lib/components/avatar.svelte';
-	import type { BasicAnswerProps, ShowAnswerProps } from "./answer.svelte";
+	import type { BasicAnswerProps, ShowAnswerProps } from "./answer-moderating.svelte";
 	import { formatDateLong } from '$lib/date-time';
 	import OneModerationAction from '$routes/modereren/vragen/one_moderation_action.svelte';
 

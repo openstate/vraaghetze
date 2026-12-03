@@ -176,6 +176,8 @@ export type ListAnswerType = {
 	politicianSlug: string;
 	fraction: string | null;
 	fractionName: string | null;
+	sentTo: string;
+	receivedFrom: string;
 };
 
 // a politician often replies automatically before replying for real, so every answer is
@@ -195,7 +197,9 @@ export async function listAnswerQueue() {
 				politicianName: politicianUser.name,
 				politicianSlug: schema.politician.slug,
 				fraction: schema.fraction.abbreviation,
-				fractionName: schema.fraction.name
+				fractionName: schema.fraction.name,
+				sentTo: schema.user.email,
+				receivedFrom: schema.inbox.fromAddress
 			},
 			moderationAction: schema.moderationAction
 		})
@@ -204,6 +208,7 @@ export async function listAnswerQueue() {
 		.innerJoin(schema.user, eq(schema.question.userId, schema.user.id))
 		.innerJoin(politicianUser, eq(schema.question.assigneeId, politicianUser.id))
 		.innerJoin(schema.politician, eq(schema.question.assigneeId, schema.politician.userId))
+		.innerJoin(schema.inbox, eq(schema.answer.id, schema.inbox.answerId))
 		.leftJoin(schema.fraction, eq(schema.question.assigneeFractionId, schema.fraction.id))
 		.leftJoin(schema.moderationAction, eq(schema.answer.id, schema.moderationAction.answerId))
 		.where(eq(schema.answer.status, 'pending'))
@@ -233,8 +238,8 @@ export async function listAnswerQueue() {
 	return results;
 }
 
-export function getAnswerEnriched(answerId: string) {
-	return db
+export async function getAnswerEnriched(answerId: string): Promise<ListAnswerType> {
+	const [answer] = await db
 		.select({
 			id: schema.answer.id,
 			body: schema.answer.body,
@@ -247,15 +252,21 @@ export function getAnswerEnriched(answerId: string) {
 			politicianName: politicianUser.name,
 			politicianSlug: schema.politician.slug,
 			fraction: schema.fraction.abbreviation,
-			fractionName: schema.fraction.name
+			fractionName: schema.fraction.name,
+			sentTo: schema.user.email,
+			receivedFrom: schema.inbox.fromAddress
+
 		})
 		.from(schema.answer)
 		.innerJoin(schema.question, eq(schema.answer.questionId, schema.question.id))
 		.innerJoin(schema.user, eq(schema.question.userId, schema.user.id))
 		.innerJoin(politicianUser, eq(schema.question.assigneeId, politicianUser.id))
 		.innerJoin(schema.politician, eq(schema.question.assigneeId, schema.politician.userId))
+		.innerJoin(schema.inbox, eq(schema.answer.id, schema.inbox.answerId))
 		.leftJoin(schema.fraction, eq(schema.question.assigneeFractionId, schema.fraction.id))
 		.where(and(eq(schema.answer.id, answerId), eq(schema.answer.status, 'pending')));
+
+	return answer;
 }
 
 export async function getAnswer(answerId: string) {

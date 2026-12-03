@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
 
 test('a moderator can approve an answer in the list', async ({ context, page }) => {
 	const question = await createQuestion(testAsker, testPoliticianUser);
-	const answer = await createAnswer(question);
+	const answer = await createAnswer(question, testPoliticianUser.email);
 
 	await signInAs(context, testModerator.id);
 	await page.goto('/modereren/antwoorden');
@@ -27,7 +27,7 @@ test('a moderator can approve an answer in the list', async ({ context, page }) 
 
 test('a moderator can approve an answer from the slug page', async ({ context, page }) => {
 	const question = await createQuestion(testAsker, testPoliticianUser);
-	const answer = await createAnswer(question);
+	const answer = await createAnswer(question, testPoliticianUser.email);
 
 	await signInAs(context, testModerator.id);
 	const returnTo = encodeURIComponent(`http://127.0.0.1:4173/modereren/inbox`);
@@ -45,7 +45,7 @@ test('a moderator can approve an answer from the slug page', async ({ context, p
 
 test('a moderator can reject an answer in the list', async ({ context, page }) => {
 	const question = await createQuestion(testAsker, testPoliticianUser);
-	const answer = await createAnswer(question);
+	const answer = await createAnswer(question, testPoliticianUser.email);
 
 	await signInAs(context, testModerator.id);
 	await page.goto('/modereren/antwoorden');
@@ -63,7 +63,7 @@ test('a moderator can reject an answer in the list', async ({ context, page }) =
 
 test('a moderator can reject an answer from the slug page', async ({ context, page }) => {
 	const question = await createQuestion(testAsker, testPoliticianUser);
-	const answer = await createAnswer(question);
+	const answer = await createAnswer(question, testPoliticianUser.email);
 
 	await signInAs(context, testModerator.id);
 	const returnTo = encodeURIComponent(`http://127.0.0.1:4173/modereren/inbox`);
@@ -85,7 +85,7 @@ test('a moderator can make a single redaction in the list', async ({ context, pa
 	const replaceText = '<verwijderd>';
 	const answerBody = `This answer contains the private telephone number ${telephoneNumber} to be redacted.`;
 	const redactedBody = `This answer contains the private telephone number ${replaceText} to be redacted.`;
-	const answer = await createAnswer(question, { body: answerBody });
+	const answer = await createAnswer(question, testPoliticianUser.email, { body: answerBody });
 
 	await signInAs(context, testModerator.id);
 	await page.goto('/modereren/antwoorden');
@@ -127,7 +127,7 @@ test('a moderator can make a single redaction from the slug page', async ({ cont
 	const replaceText = '<verwijderd>';
 	const answerBody = `This answer contains the private telephone number ${telephoneNumber} to be redacted.`;
 	const redactedBody = `This answer contains the private telephone number ${replaceText} to be redacted.`;
-	const answer = await createAnswer(question, { body: answerBody });
+	const answer = await createAnswer(question, testPoliticianUser.email, { body: answerBody });
 
 	await signInAs(context, testModerator.id);
 	const returnTo = encodeURIComponent(`http://127.0.0.1:4173/modereren/inbox`);
@@ -171,7 +171,7 @@ test('a moderator can make multiple redactions in the list', async ({ context, p
 	const answerBody = `This answer contains the private telephone number ${telephoneNumber} and the ${address} to be redacted.`;
 	const redactedBody1 = `This answer contains the private telephone number ${replaceText1} and the ${address} to be redacted.`;
 	const redactedBody = `This answer contains the private telephone number ${replaceText1} and the ${replaceText2} to be redacted.`;
-	const answer = await createAnswer(question, { body: answerBody });
+	const answer = await createAnswer(question, testPoliticianUser.email, { body: answerBody });
 
 	await signInAs(context, testModerator.id);
 	await page.goto('/modereren/antwoorden');

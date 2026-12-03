@@ -55,11 +55,11 @@ describe('listQuestionQueue', () => {
 
 describe('listAnswerQueue', () => {
 	test('lists only pending answers, oldest first', async () => {
-		const { question, asker } = await createQuestionAndUsers({ status: 'approved' });
-		const older = await createAnswer(question, { createdAt: new Date('2026-07-01') });
-		const newer = await createAnswer(question, { createdAt: new Date('2026-07-10') });
-		await createAnswer(question, { status: 'approved' });
-		await createAnswer(question, { status: 'rejected' });
+		const { question, asker, politicianUser } = await createQuestionAndUsers({ status: 'approved' });
+		const older = await createAnswer(question, politicianUser.email, { createdAt: new Date('2026-07-01') });
+		const newer = await createAnswer(question, politicianUser.email, { createdAt: new Date('2026-07-10') });
+		await createAnswer(question, politicianUser.email, { status: 'approved' });
+		await createAnswer(question, politicianUser.email, { status: 'rejected' });
 
 		const queue = await moderation.listAnswerQueue();
 
@@ -80,13 +80,13 @@ describe('listAnswerQueue', () => {
 describe('countQueues', () => {
 	test('counts what is waiting in both queues', async () => {
 		await createQuestionAndUsers();
-		const { question } = await createQuestionAndUsers();
+		const { question, politicianUser } = await createQuestionAndUsers();
 		await createQuestionAndUsers({ verifiedAt: null });
 		await createQuestionAndUsers({ status: 'approved' });
 
-		await createAnswer(question);
-		await createAnswer(question);
-		await createAnswer(question, { status: 'approved' });
+		await createAnswer(question, politicianUser.email);
+		await createAnswer(question, politicianUser.email);
+		await createAnswer(question, politicianUser.email, { status: 'approved' });
 
 		expect(await moderation.countQueues()).toEqual({ questions: 1, answers: 2 });
 	});
@@ -99,7 +99,7 @@ describe('moderateAnswer', () => {
 			asker,
 			politicianUser
 		} = await createQuestionAndUsers({ status: 'approved' });
-		const answer = await createAnswer(question);
+		const answer = await createAnswer(question, politicianUser.email);
 		const moderator = await createUser('Mo Moderator');
 		const follower = await createUser('Fatima Volger');
 
@@ -136,8 +136,8 @@ describe('moderateAnswer', () => {
 	});
 
 	test('ignores an answer without mailing anyone', async () => {
-		const { question } = await createQuestionAndUsers({ status: 'approved' });
-		const answer = await createAnswer(question);
+		const { question, politicianUser } = await createQuestionAndUsers({ status: 'approved' });
+		const answer = await createAnswer(question, politicianUser.email);
 		const moderator = await createUser('Mo Moderator');
 
 		const result = await moderation.moderateAnswer({
@@ -154,9 +154,9 @@ describe('moderateAnswer', () => {
 	});
 
 	test('ignores the other waiting answers when one is approved', async () => {
-		const { question } = await createQuestionAndUsers({ status: 'approved' });
-		const automatic = await createAnswer(question, { body: 'Ik ben afwezig tot 1 september.' });
-		const real = await createAnswer(question);
+		const { question, politicianUser } = await createQuestionAndUsers({ status: 'approved' });
+		const automatic = await createAnswer(question, politicianUser.email, { body: 'Ik ben afwezig tot 1 september.' });
+		const real = await createAnswer(question, politicianUser.email);
 		const moderator = await createUser('Mo Moderator');
 
 		await moderation.moderateAnswer({
@@ -174,8 +174,8 @@ describe('moderateAnswer', () => {
 	});
 
 	test('treats a second moderation of the same answer as already handled', async () => {
-		const { question } = await createQuestionAndUsers({ status: 'approved' });
-		const answer = await createAnswer(question);
+		const { question, politicianUser } = await createQuestionAndUsers({ status: 'approved' });
+		const answer = await createAnswer(question, politicianUser.email);
 		const moderator = await createUser('Mo Moderator');
 
 		const first = await moderation.moderateAnswer({
@@ -203,7 +203,7 @@ describe('moderateAnswer', () => {
 			asker,
 			politicianUser
 		} = await createQuestionAndUsers({ status: 'approved' });
-		const answer = await createAnswer(question);
+		const answer = await createAnswer(question, politicianUser.email);
 		const moderator = await createUser('Mo Moderator');
 		const follower = await createUser('Fatima Volger');
 

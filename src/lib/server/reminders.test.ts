@@ -103,29 +103,29 @@ const createQuestionIgnoredDifferentSender = async (options: CreateType) => {
 
 const createQuestionAnswerPending = async (options: CreateType) => {
 	const { question } = await createQuestionApproved(options);
-	await createAnswer(question);
+	await createAnswer(question, options.politicianUser.email);
 };
 
 const createQuestionAnswerRejected = async (options: CreateType) => {
 	const { question } = await createQuestionApproved(options);
-	await createAnswer(question, { status: 'rejected' });
+	await createAnswer(question, options.politicianUser.email, { status: 'rejected' });
 };
 
 const createQuestionAnswerUpdateAsker = async (options: CreateType) => {
 	const { question } = await createQuestionApproved(options);
-	await createAnswer(question, { status: 'update-asker' });
+	await createAnswer(question, options.politicianUser.email, { status: 'update-asker' });
 };
 
 const createQuestionAnswerRejectedAndPending = async (options: CreateType) => {
 	const { question } = await createQuestionApproved(options);
-	await createAnswer(question, { status: 'rejected' });
-	await createAnswer(question);
+	await createAnswer(question, options.politicianUser.email, { status: 'rejected' });
+	await createAnswer(question, options.politicianUser.email);
 };
 
 const createQuestionAnswerUpdateAskerAndPending = async (options: CreateType) => {
 	const { question } = await createQuestionApproved(options);
-	await createAnswer(question, { status: 'update-asker' });
-	await createAnswer(question);
+	await createAnswer(question, options.politicianUser.email, { status: 'update-asker' });
+	await createAnswer(question, options.politicianUser.email);
 };
 
 const createQuestionAnswered = async (options: CreateType) => {

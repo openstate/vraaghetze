@@ -42,7 +42,8 @@ export async function createQuestion(
 }
 
 export async function createAnswer(
-	question: { id: string; assigneeId: string },
+	question: { id: string; assigneeId: string; emailToken: string | null },
+	sendingTo: string,
 	overrides: Partial<typeof schema.answer.$inferInsert> = {}
 ) {
 	const [answer] = await db
@@ -56,9 +57,12 @@ export async function createAnswer(
 		})
 		.returning();
 
-		if (answer.status === 'approved') {
-			await db.update(schema.question).set({ status: 'answered' }).where(eq(schema.question.id, question.id));
-		}
+	if (answer.status === 'approved') {
+		await db.update(schema.question).set({ status: 'answered' }).where(eq(schema.question.id, question.id));
+	}
+
+	const mail = makeEmail(sendingTo, question.emailToken, { subject: `Re: Uw vraag ${crypto.randomUUID()}` });
+	await createInboxRow(mail, "processed", answer.id);
 
 	return answer;
 }
@@ -98,7 +102,7 @@ export function makeEmail(
 	};
 }
 
-export async function createInboxRow(email: InboundEmail, status?: InboxStatus, bodyBytes?: Uint8Array) {
+export async function createInboxRow(email: InboundEmail, status?: InboxStatus, answerId?: string, bodyBytes?: Uint8Array) {
 	const [row] = await db
 		.insert(schema.inbox)
 		.values({
@@ -110,6 +114,7 @@ export async function createInboxRow(email: InboundEmail, status?: InboxStatus, 
 			dkimVerified: isSenderVerified(email),
 			status: status ?? 'received',
 			payload: email,
+			answerId: answerId ?? null,
 			bodyBytes: bodyBytes ?? new Uint8Array()
 		})
 		.onConflictDoNothing({ target: schema.inbox.dedupKey })
