@@ -642,58 +642,45 @@ async function moderateQuestionImplementation({
 }
 
 type AutomatedPoliticianChangeType = {
-	accepted: boolean;
 	question: QuestionType;
 	moderationAction: typeof schema.moderationAction.$inferSelect;
 	currentPolitician: PoliticianType;
 	proposedPolitician: PoliticianType;
 };
 
-// Runs when asker accepts or rejects the proposed politician
+// Runs when asker accepts the proposed politician
 export async function automatedPoliticianChange({
-	accepted,
 	question,
 	moderationAction,
 	currentPolitician,
 	proposedPolitician
 }: AutomatedPoliticianChangeType) {
-	if (accepted) {
-		await db.transaction(async (tx) => {
-			await updatePolitician(
-				question.id,
-				proposedPolitician.userId,
-				proposedPolitician.fractionId,
-				tx
-			);
+	await db.transaction(async (tx) => {
+		await updatePolitician(
+			question.id,
+			proposedPolitician.userId,
+			proposedPolitician.fractionId,
+			tx
+		);
 
-			await moderateQuestion({
-				questionId: question.id,
-				moderatorId: moderationAction.moderatorId,
-				action: 'politician-changed',
-				note: `Geautomatiseerde notitie: na bevestiging door vrager Kamerlid aangepast van ${currentPolitician.slug} naar ${proposedPolitician.slug}.`,
-				meta: { currentSlug: currentPolitician.slug, newSlug: proposedPolitician.slug },
-				tx
-			});
-
-			await moderateQuestion({
-				questionId: question.id,
-				moderatorId: moderationAction.moderatorId,
-				action: 'approved',
-				note: `Geautomatiseerde notitie: deze vraag werd automatisch goedgekeurd na bevestiging door vrager om Kamerlid aan te passen.`,
-				createdAtOffset: true,
-				tx
-			});
-		});
-	} else {
 		await moderateQuestion({
 			questionId: question.id,
 			moderatorId: moderationAction.moderatorId,
-			action: 'rejected',
-			rejectionReason: 'politician_change_rejected',
-			note: `Geautomatiseerde notitie: deze vraag werd automatisch afgekeurd na bevestiging door vrager om Kamerlid niet aan te passen.`,
-			meta: { currentSlug: currentPolitician.slug, newSlug: proposedPolitician.slug }
+			action: 'politician-changed',
+			note: `Geautomatiseerde notitie: na bevestiging door vrager Kamerlid aangepast van ${currentPolitician.slug} naar ${proposedPolitician.slug}.`,
+			meta: { currentSlug: currentPolitician.slug, newSlug: proposedPolitician.slug },
+			tx
 		});
-	}
+
+		await moderateQuestion({
+			questionId: question.id,
+			moderatorId: moderationAction.moderatorId,
+			action: 'approved',
+			note: `Geautomatiseerde notitie: deze vraag werd automatisch goedgekeurd na bevestiging door vrager om Kamerlid aan te passen.`,
+			createdAtOffset: true,
+			tx
+		});
+	});
 }
 
 type ModeratedPoliticianChangeType = {

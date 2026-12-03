@@ -1,7 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { db, schema } from '$lib/server/db';
-import { resolveMailAddress } from './templates';
 import {
 	dedupKey,
 	extractAddress,
@@ -18,8 +17,6 @@ import type { InboxIgnoreReason } from '$lib/moderation';
 const politicianUser = alias(schema.user, 'politicianUser');
 
 type InboxRow = typeof schema.inbox.$inferSelect;
-
-type ignorableErrors = 'wrong_sender';
 
 export async function receiveInboundEmail(email: InboundEmail, bodyBytes: Uint8Array) {
 	// store first, process second

@@ -183,14 +183,16 @@ export const actions = {
 		if (!parsed.success) return fail(400, { error: 'Er is een onbekende fout opgetreden.' });
 
 		const accepted = parsed.data.keuze === 'ja';
-		// To moderate this question, we use the moderator that proposed the politician
-		await automatedPoliticianChange({
-			accepted,
-			question,
-			moderationAction,
-			currentPolitician,
-			proposedPolitician
-		});
-		return { politician_changed: accepted };
+
+		if (accepted) {
+			// To moderate this question, we use the moderator that proposed the politician
+			await automatedPoliticianChange({
+				question,
+				moderationAction,
+				currentPolitician,
+				proposedPolitician
+			});
+			return { politician_changed: true };
+		}
 	}
 } satisfies Actions;

@@ -22,6 +22,8 @@
 	const canFollow = $derived(!data.question.isAsker && (!data.answer || data.isFollowing));
 
 	const showFollowButton = $derived(data.question.status === 'approved' || data.followers > 1);
+
+	const changePoliticianText = 'Ja, wijzig het Kamerlid';
 </script>
 
 <Page width="wide">
@@ -44,9 +46,12 @@
 					Je e-mailadres is bevestigd. Klik nogmaals op de bel om een mail te krijgen zodra deze
 					vraag beantwoord is.
 				{:else if data.banner === 'accept-politician-change'}
-					Als je hieronder "Ja" kiest zal het Kamerlid aangepast worden naar {data.proposedPoliticianName}
-					die verantwoordelijk is voor het betreffende onderwerp binnen de fractie, en zal de vraag direct
-					verstuurd worden. Als je hieronder "Nee" kiest dan wordt de vraag automatisch afgewezen.
+					Je vraag is gesteld aan een Kamerlid die geen woordvoerder is op het onderwerp van jouw vraag.
+					Wij stellen voor jouw vraag aan {data.proposedPoliticianName} door te sturen, omdat dit Kamerlid verantwoordelijk is voor het betreffende
+					onderwerp binnen de fractie.<br>
+					Als je hieronder "{changePoliticianText}" kiest zal het Kamerlid aangepast worden naar {data.proposedPoliticianName}
+					en zal de vraag direct verstuurd worden.<br>
+					We proberen op deze manier Kamerleden te ontlasten én daarmee de kans te vergroten dat gebruikers een reactie op hun vraag krijgen.
 				{/if}
 			</p>
 
@@ -79,15 +84,7 @@
 						value="ja"
 						variant="primary"
 						class={buttonClicked ? 'disabled:opacity-40' : ''}
-						disabled={buttonClicked}>Ja, wijzig het Kamerlid</Button
-					>
-					<Button
-						type="submit"
-						name="keuze"
-						value="nee"
-						variant="primary"
-						class={buttonClicked ? 'disabled:opacity-40' : ''}
-						disabled={buttonClicked}>Nee, wijzig het Kamerlid niet</Button
+						disabled={buttonClicked}>{changePoliticianText}</Button
 					>
 				</form>
 			{/if}

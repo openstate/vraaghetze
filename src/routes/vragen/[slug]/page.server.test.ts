@@ -400,27 +400,4 @@ describe('kamerlid_wijzigen action', () => {
 		expect(result).toMatchObject({ status: 400, data: {error: 'Dit Kamerlid heeft ervoor gekozen niet openbaar antwoord te geven via VraagHetZe.'} });
 		expect((await getQuestionBySlug(question.slug)).status).toBe('pending-wrong-politician')
 	});
-
-	test('rejects the question when the owner does not confirm', async () => {
-		const moderator = await createUser('Mo Moderator', { role: 'moderator' });
-		const { politician, politicianUser } = await createPolitician();
-		const { politician: proposedPolitician } = await createPolitician();
-		const asker = await createUser('Vera Vraagsteller');
-		let question = await insertQuestion(asker.id, politicianUser.id, { status: 'pending' });
-		await createModerationAction('pending-wrong-politician', moderator, question, { meta: {proposedPoliticianSlug: proposedPolitician.slug} });
-
-		const event = myMakeActionEvent(question.slug, asker, { keuze: 'nee' });
-		const result = await page.actions.kamerlid_wijzigen(event);
-
-		expect(result).toEqual({ politician_changed: false });
-		question = await getQuestionBySlug(question.slug);
-		expect(question.status).toBe('rejected')
-		expect(question.assigneeId).toBe(politicianUser.id)
-
-		const lastModerationAction = await getQuestionAudit(question.id);
-		expect(lastModerationAction.action).toBe('rejected');
-		expect(lastModerationAction.moderatorId).toBe(moderator.id);
-		expect(lastModerationAction.note).toBe('Geautomatiseerde notitie: deze vraag werd automatisch afgekeurd na bevestiging door vrager om Kamerlid niet aan te passen.');
-		expect(lastModerationAction.meta).toMatchObject({currentSlug: politician.slug, newSlug: proposedPolitician.slug});
-	});
 });

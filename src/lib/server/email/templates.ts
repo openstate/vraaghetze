@@ -310,7 +310,8 @@ export async function enqueueProposedPoliticianMail(
 			politicianName: politician.name,
 			proposedPoliticianName: proposedPolitician.name,
 			questionTitle: question.title,
-			approvalUrl: approvalUrl.toString()
+			approvalUrl: approvalUrl.toString(),
+			supportEmail: env.EMAIL_INBOX
 		}
 	});
 
