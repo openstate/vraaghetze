@@ -21,7 +21,7 @@
 Make sure you have Node, pnpm and Docker installed. Recommendation: install the extensions listed in `extensions.json` to
 keep formatting consistent.
 
-1. Copy `.env.example` to `.env`. A development environment needs values for `POSTGRES_*`, `DATABASE_URL`, `ORIGIN` and `BETTER_AUTH_SECRET`. Keep the other keys in the file empty.
+1. Copy `.env.example` to `.env`. A development environment needs values for `ENV`, `POSTGRES_*`, `CAPJS_*`, `DATABASE_URL`, `ORIGIN`, `DIVERSION_EMAIL` (change it to your own email address), and `BETTER_AUTH_*`. Keep the other keys in the file empty.
 
 1. Install the dependencies:
 
@@ -50,13 +50,14 @@ keep formatting consistent.
 1. Create the `f_regexp_escape` function (current Drizzle version does not support adding functions):
 
    ```bash
-   sudo docker exec -it vraaghetze-db-1 psql -U postgres -d vraaghetze
-CREATE OR REPLACE FUNCTION f_regexp_escape(text)
-  RETURNS text
-  LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS
-$func$
-SELECT regexp_replace($1, '([!$()*+.:<=>?[\\\]^{|}-])', '\\\1', 'g')
-$func$;
+   docker compose -f docker-compose.dev.yml exec db \
+     sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$1"' sh '
+   CREATE OR REPLACE FUNCTION f_regexp_escape(text)
+     RETURNS text
+     LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS
+   $func$
+   SELECT regexp_replace($1, $$([!$()*+.:<=>?[\\\]^{|}-])$$, $$\\\1$$, $$g$$)
+   $func$;'
    ```
 
 1. Create `static/fonts/azurio.woff2`.
@@ -167,6 +168,8 @@ A `question` points at the user who wrote it and at the politician it is assigne
 Make a migration file with `pnpm db:generate` after each schema change and commit it. Edit manually if needed to make it backwards-compatible.
 
 In `development` running `pnpm db:migrate` results in an error - use `pnpm db:push` instead.
+
+Note: to access the user table in SQL queries, use `public.user` instead of just `user` as that is a reserved keyword and will show you the database user; so e.g. `select * from public.user;`.
 
 ### Search
 

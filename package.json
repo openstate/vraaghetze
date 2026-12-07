@@ -18,9 +18,9 @@
 		"test:e2e:ui": "playwright test --ui",
 		"format": "prettier --write .",
 		"runscript": "npx vite-node --options.transformMode.ssr='/.*/'",
-		"db:start": "docker compose -f docker-compose.dev.yml up -d",
+		"db:start": "sudo docker compose -f docker-compose.dev.yml up -d",
 		"db:push": "drizzle-kit push",
-		"db:seed": "tsx --env-file=.env src/lib/server/db/seed.ts",
+		"db:seed": "pnpm runscript src/lib/server/db/seed.ts",
 		"db:generate": "drizzle-kit generate",
 		"db:migrate": "drizzle-kit migrate",
 		"db:studio": "drizzle-kit studio",
@@ -32,7 +32,8 @@
 		"@playwright/test": "^1.63.0",
 		"eslint": "^10.4.1",
 		"eslint-config-prettier": "^10.1.8",
-		"eslint-plugin-svelte": "^3.19.0"
+		"eslint-plugin-svelte": "^3.19.0",
+		"vite-node": "6.0.0"
 	},
 	"dependencies": {
 		"@cap.js/widget": "^0.1.34",
