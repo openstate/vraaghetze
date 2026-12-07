@@ -1,0 +1,1 @@
+ALTER TABLE "question" ADD COLUMN "asker_reminded_at" timestamp;

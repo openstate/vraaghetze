@@ -162,6 +162,13 @@
       "when": 1793018338815,
       "tag": "0022_bumpy_black_bird",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796644902134,
+      "tag": "0023_flippant_the_leader",
+      "breakpoints": true
     }
   ]
 }

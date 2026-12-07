@@ -84,10 +84,13 @@ export const question = pgTable(
 				sql`setweight(to_tsvector('dutch', "title"), 'A') || setweight(to_tsvector('dutch', "body"), 'C')`
 			)
 			.notNull(),
+		// When was reminder sent to politician?
 		remindedAt: timestamp(),
 		// the date used to decide when sending reminders. Updated when question is approved (the moment the email is sent)
 		// or when the politician is changed
-		referenceDate: timestamp().defaultNow().notNull()
+		referenceDate: timestamp().defaultNow().notNull(),
+		// When asker does not respond to a change-politician proposal by moderator a reminder is sent
+		askerRemindedAt: timestamp()
 	},
 	(table) => [
 		index('question_search_idx').using('gin', table.searchVector),
