@@ -13,8 +13,7 @@ import {
 } from './parse-inbound';
 import iconv, { type Encoding } from 'iconv-lite';
 import type { InboxIgnoreReason } from '$lib/moderation';
-
-const politicianUser = alias(schema.user, 'politicianUser');
+import { politicianUser } from '../general';
 
 type InboxRow = typeof schema.inbox.$inferSelect;
 

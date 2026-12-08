@@ -17,7 +17,8 @@
 	const outboxKindLabels: Record<OutboxKind, string> = {
 		'question-confirmation': 'Vraagbevestiging',
 		'question-notification': 'Vraagmelding',
-		'question-reminder': 'Herinnering',
+		'question-reminder': 'Herinnering (Kamerlid)',
+		'question-reminder-asker': 'Herinnering (vrager)',
 		'moderation-notification': 'Moderatiemelding',
 		'answer-notification': 'Antwoordmelding',
 		'follow-notification': 'Volgmelding',

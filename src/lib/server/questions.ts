@@ -12,7 +12,6 @@ import {
 	sql,
 	type SQL
 } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
 import { db, schema, type Transaction } from '$lib/server/db';
 import { sendConfirmationMail } from '$lib/server/email/templates';
 import { splitWords } from '$lib/server/search';
@@ -21,9 +20,7 @@ import { hasPermission } from '$lib/permissions';
 import type { AnswerStatus, QuestionStatus } from '$lib/moderation';
 import type { QuestionFollowersType } from '$lib/questions';
 import { getFollowersInformation } from './follows';
-
-export const politicianUser = alias(schema.user, 'politicianUser');
-export const newerAnswer = alias(schema.answer, 'newerAnswer');
+import { newerAnswer, politicianUser } from './general';
 
 // approved rows for everyone, a signed-in user also sees their own regardless of status
 export const isVisibleTo = (table: typeof schema.question, viewerId: string | null) =>

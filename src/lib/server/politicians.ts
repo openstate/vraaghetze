@@ -1,6 +1,8 @@
 import { and, asc, eq } from 'drizzle-orm';
 import { db, schema } from '$lib/server/db';
 import type { CommissionsType, PoliticiansType } from '$lib/politicians';
+import type { QuestionType } from './questions';
+import { getProposedPoliticianModerationAction } from './moderation';
 
 export const COMMISSION_KIND = 'Vaste commissies';
 
@@ -154,4 +156,16 @@ export async function photoBySlug(slug: string) {
 		.limit(1);
 
 	return row?.image ?? null;
+}
+
+export async function getPoliticiansForChange(question: Pick<QuestionType, 'id' | 'assigneeSlug'>) {
+	const currentPolitician = await bySlug(question.assigneeSlug);
+
+	const moderationAction = await getProposedPoliticianModerationAction(question);
+
+	const proposedPolitician = await bySlug(
+		moderationAction.meta?.proposedPoliticianSlug ?? ''
+	);
+
+	return { currentPolitician, moderationAction, proposedPolitician };
 }

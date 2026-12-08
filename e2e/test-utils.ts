@@ -11,6 +11,7 @@ import {
 } from '$lib/server/email/parse-inbound';
 import type { InboxStatus } from '$lib/moderation';
 import { randomUUID } from 'crypto';
+import { DAY_MS, SEND_ASKER_REMINDER_AFTER_DAYS } from '$lib/general';
 
 export const unitTestBeforeEach = async () => {
 	await db.delete(schema.moderationAction);
@@ -28,7 +29,8 @@ export const e2eTestBeforeEach = async (page: Page) => {
 export async function createQuestion(
 	asker: typeof schema.user.$inferInsert,
 	politicianUser: typeof schema.user.$inferInsert,
-	overrides: Partial<typeof schema.question.$inferInsert> = {}
+	overrides: Partial<typeof schema.question.$inferInsert> = {},
+	moderator?: typeof schema.user.$inferInsert
 ) {
 	const id = crypto.randomUUID();
 	const emailToken = overrides.status === 'approved' ? randomUUID() : null;
@@ -47,6 +49,18 @@ export async function createQuestion(
 			...overrides
 		})
 		.returning();
+
+	if (question.status !== 'pending' && question.status !== 'answered' && moderator) {
+		await db
+			.insert(schema.moderationAction)
+			.values({
+				id: crypto.randomUUID(),
+				questionId: question.id,
+				moderatorId: moderator.id,
+				action: question.status,
+				createdAt: question.createdAt
+		});
+	}
 
 	return question;
 }
@@ -273,3 +287,13 @@ export const createEncodedTextFile = (options: CreateEncodedTextFileType) => {
 
 	return textFilename;
 };
+
+export const between = (min: number, max: number) => min + Math.random() * (max - min);
+
+export function overdueDateAsker() {
+	const ms = between(
+		(SEND_ASKER_REMINDER_AFTER_DAYS + 1) * DAY_MS,
+		(SEND_ASKER_REMINDER_AFTER_DAYS + 10) * DAY_MS
+	);
+	return new Date(new Date().getTime() - ms);
+}

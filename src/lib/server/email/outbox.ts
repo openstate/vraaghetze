@@ -4,10 +4,11 @@ import { env } from '$env/dynamic/private';
 import { db, schema, type Transaction } from '../db';
 import type { OutboxKind } from '../db/app.schema';
 import { writeFileSync } from 'fs';
-import { remindersToRemind, setRemindedAt } from '$lib/server/reminders';
-import { SEND_REMINDER_AFTER } from '$lib/general';
-import { enqueueReminderMail } from './templates';
+import { remindersToAskers, remindersToPoliticians, setAskerRemindedAt, setRemindedAt } from '$lib/server/reminders';
+import { SEND_ASKER_REMINDER_AFTER, SEND_POLITICIAN_REMINDER_AFTER } from '$lib/general';
+import { enqueueAskerReminderMail, enqueuePoliticianReminderMail } from './templates';
 import { formatDateTime } from '$lib/date-time';
+import { getPoliticiansForChange } from '../politicians';
 
 const MAX_ATTEMPTS = 8;
 const CLAIM_BATCH_SIZE = 10;
@@ -224,18 +225,39 @@ function writeMailForTest({ to, subject, text, replyTo, from }: EmailOptions) {
 	writeFileSync(`./test-results/mails/${filename}.json`, contents);
 }
 
-// Send a reminder after a couple of weeks
-export const sendReminders = async () => {
-	const reminderDate = new Date(Date.now() - SEND_REMINDER_AFTER);
-	const questions = await remindersToRemind(reminderDate);
+// Send a reminder to the politicians after a couple of weeks
+export const sendReminderToPoliticians = async () => {
+	const reminderDate = new Date(Date.now() - SEND_POLITICIAN_REMINDER_AFTER);
+	const questions = await remindersToPoliticians(reminderDate);
 	if (questions.length == 0) return;
-	console.info(`${formatDateTime(new Date())} Sending ${questions.length} reminders`);
+	console.info(
+		`${formatDateTime(new Date())} Sending ${questions.length} reminders to politicians`
+	);
 
 	for (const question of questions) {
 		await db.transaction(async (tx) => {
-			const result = await enqueueReminderMail(tx, question);
+			const result = await enqueuePoliticianReminderMail(tx, question);
 			if (result) {
 				await setRemindedAt(tx, question.id);
+			}
+		});
+	}
+};
+
+// Send a reminder to the askers (about proposed politicians) after a couple of weeks
+export const sendReminderToAskers = async () => {
+	const reminderDate = new Date(Date.now() - SEND_ASKER_REMINDER_AFTER);
+	const questions = await remindersToAskers(reminderDate);
+
+	if (questions.length == 0) return;
+	console.info(`${formatDateTime(new Date())} Sending ${questions.length} reminders to askers`);
+
+	for (const question of questions) {
+		await db.transaction(async (tx) => {
+			const { proposedPolitician } = await getPoliticiansForChange(question)
+			const result = await enqueueAskerReminderMail(tx, question, proposedPolitician);
+			if (result) {
+				await setAskerRemindedAt(tx, question.id);
 			}
 		});
 	}

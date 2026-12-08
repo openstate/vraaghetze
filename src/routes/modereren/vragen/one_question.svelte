@@ -13,6 +13,7 @@
 	import SimilarQuestion from './[id]/vergelijkbaar/similar-question.svelte';
 	import type { ListQuestionQueueType } from '$lib/server/moderation';
 	import type { SimilarType } from '$lib/server/questions';
+	import DateTime from '$lib/components/date-time.svelte';
 
 	type Props = {
 		question: ListQuestionQueueType;
@@ -104,6 +105,12 @@
 				<p class="mt-4 text-sm font-medium">Moderatie geschiedenis</p>
 				<table class="history table-auto text-sm">
 					<tbody>
+						{#if question.askerRemindedAt}
+						<tr>
+							<td><DateTime value={question.askerRemindedAt} time={true} /></td>
+							<td colspan="3">Automatisch herinnering voorstel Kamerlid gestuurd</td>
+						</tr>
+						{/if}
 						{#each moderationActions as moderationAction (moderationAction.id)}
 							<OneModerationAction {moderationAction} />
 						{/each}
@@ -171,7 +178,7 @@
 				>
 				{#if saveDisabled}
 					<ModerationDialog
-						title="Selecteer ander Kamerlid"
+						title="Selecteer ander Kamerlid om voor te stellen aan de vrager"
 						triggerTitle="Kamerlid aanpassen"
 						triggerVariant="secondary"
 						actionValue="pending-wrong-politician"
@@ -191,7 +198,11 @@
 							</div>
 						{:else}
 							<input type="hidden" name="proposedPoliticianSlug" value={selectedPolitician} />
-							<p>Bevestig het aanpassen van het Kamerlid naar {selectedPolitician}:</p>
+							<p>Bevestig het aanpassen van het Kamerlid naar {selectedPolitician}. De vrager ontvangt
+								een e-mail om akkoord te gaan met het voorstel van wijziging, of om desgewenst bezwaar
+								te maken (via e-mail). Als vrager akkoord is dan wordt de vraag daarmee automatisch
+								goedgekeurd en naar het Kamerlid gestuurd.
+							</p>
 						{/if}
 					</ModerationDialog>
 				{/if}

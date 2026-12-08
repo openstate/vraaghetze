@@ -1,6 +1,7 @@
 import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import { db, schema } from '$lib/server/db';
-import { cardColumns, getQuestionBySlug, latestAnswer, nestAnswer, nestFollow, politicianUser } from '$lib/server/questions';
+import { cardColumns, getQuestionBySlug, latestAnswer, nestAnswer, nestFollow } from '$lib/server/questions';
+import { politicianUser } from './general';
 
 export async function countForQuestionslug(questionSlug: string, viewerId: string | null) {
 	const question = await getQuestionBySlug(questionSlug);

@@ -1,18 +1,20 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { eq, inArray } from 'drizzle-orm';
 import { db, schema } from '$lib/server/db';
-import { deliverOutbox, enqueueMail, sendMail, sendReminders } from './outbox';
-import { createQuestionApproved } from '../reminders.test';
+import { deliverOutbox, enqueueMail, sendMail, sendReminderToAskers, sendReminderToPoliticians } from './outbox';
+import { createQuestionApproved, createQuestionPendingWrongPolitician } from '../reminders.test';
 import { createPolitician, createUser, getQuestion, updateQuestion } from '$lib/test-utils';
 import { env } from '$env/dynamic/private';
 import { countForQuestion, follow } from '../follows';
+import { overdueDateAsker } from '$e2e/test-utils';
 
 vi.mock('$app/environment', () => ({ dev: false }));
 
 const testEnv = vi.hoisted(() => ({
 	SENDGRID_API_KEY: 'test-sleutel',
 	EMAIL_DOMAIN: 'test.example',
-	EMAIL_INBOX: 'inbox@test.example'
+	EMAIL_INBOX: 'inbox@test.example',
+	ORIGIN: 'https://test.example'
 }));
 
 vi.mock('$env/dynamic/private', () => ({ env: testEnv }));
@@ -106,7 +108,7 @@ describe('sendMail', () => {
 		expect(sent).toBe(true);
 
 		// eslint-disable-next-line @typescript-eslint/no-unused-vars
-		const [ url, request] = fetchMock.mock.calls[0];
+		const [url, request] = fetchMock.mock.calls[0];
 
 		const payload = JSON.parse(request.body);
 		expect(payload.personalizations).toEqual([{ to: [{ email: mail.recipient }] }]);
@@ -122,7 +124,7 @@ describe('sendMail', () => {
 		expect(sent).toBe(true);
 
 		// eslint-disable-next-line @typescript-eslint/no-unused-vars
-		const [ url, request] = fetchMock.mock.calls[0];
+		const [url, request] = fetchMock.mock.calls[0];
 
 		const payload = JSON.parse(request.body);
 		expect(payload.personalizations).toEqual([{ to: [{ email: mail.recipient }] }]);
@@ -206,7 +208,7 @@ describe('deliverOutbox', () => {
 	});
 });
 
-describe('sendReminders', () => {
+describe('sendReminderToPoliticians', () => {
 	test('queues reminders for questions in outbox', async () => {
 		const moderator = await createUser('Mo Moderator');
 
@@ -215,12 +217,17 @@ describe('sendReminders', () => {
 		for (let index = 0; index < 4; index++) {
 			const { politicianUser } = await createPolitician();
 			const asker = await createUser('Vera Vraagsteller');
-			const { question } = await createQuestionApproved({ asker, politicianUser, moderator, overdue: true });
+			const { question } = await createQuestionApproved({
+				asker,
+				politicianUser,
+				moderator,
+				overdue: true
+			});
 			questions.push(question);
 			recipients.push(politicianUser.email);
 		}
 
-		await sendReminders();
+		await sendReminderToPoliticians();
 
 		const rows = await db
 			.select()
@@ -238,19 +245,25 @@ describe('sendReminders', () => {
 		const asker = await createUser('Vera Vraagsteller');
 		const moderator = await createUser('Mo Moderator');
 
-		const { question } = await createQuestionApproved({ asker, politicianUser, moderator, overdue: true });
+		const { question } = await createQuestionApproved({
+			asker,
+			politicianUser,
+			moderator,
+			overdue: true
+		});
 
-		await sendReminders();
+		await sendReminderToPoliticians();
 
-		const reminder = (await db
-			.select()
-			.from(schema.outbox)
-			.where(eq(schema.outbox.recipient, politicianUser.email)))[0];
+		const reminder = (
+			await db.select().from(schema.outbox).where(eq(schema.outbox.recipient, politicianUser.email))
+		)[0];
 		expect(reminder.kind).toBe('question-reminder');
 		expect(reminder.questionId).toBe(question.id);
 		expect(reminder.recipient).toBe(`${politicianUser.id}@test.example`);
 		expect(reminder.replyTo).toBe(`antwoord+${question.emailToken}@test.example`);
-		expect(reminder.subject).toBe(`Herinnering: de vraag van ${asker.name} op VraagHetZe is nog onbeantwoord`);
+		expect(reminder.subject).toBe(
+			`Herinnering: de vraag van ${asker.name} op VraagHetZe is nog onbeantwoord`
+		);
 	});
 
 	test('does not send reminders if reminded_at already set', async () => {
@@ -258,14 +271,17 @@ describe('sendReminders', () => {
 		const asker = await createUser('Vera Vraagsteller');
 		const moderator = await createUser('Mo Moderator');
 
-		const { question } = await createQuestionApproved({ asker, politicianUser, moderator, overdue: true });
+		const { question } = await createQuestionApproved({
+			asker,
+			politicianUser,
+			moderator,
+			overdue: true
+		});
 		await updateQuestion(question.id, { remindedAt: new Date() });
 
-		await sendReminders();
+		await sendReminderToPoliticians();
 
-		const rows = await db
-			.select()
-			.from(schema.outbox);
+		const rows = await db.select().from(schema.outbox);
 		expect(rows).toHaveLength(0);
 	});
 
@@ -274,16 +290,20 @@ describe('sendReminders', () => {
 		const asker = await createUser('Vera Vraagsteller');
 		const moderator = await createUser('Mo Moderator');
 
-		const { question } = await createQuestionApproved({ asker, politicianUser, moderator, overdue: true });
+		const { question } = await createQuestionApproved({
+			asker,
+			politicianUser,
+			moderator,
+			overdue: true
+		});
 
 		expect(await countForQuestion(question.id, null)).toMatchObject({ followers: 1 });
 
-		await sendReminders();
+		await sendReminderToPoliticians();
 
-		const reminder = (await db
-			.select()
-			.from(schema.outbox)
-			.where(eq(schema.outbox.recipient, politicianUser.email)))[0];
+		const reminder = (
+			await db.select().from(schema.outbox).where(eq(schema.outbox.recipient, politicianUser.email))
+		)[0];
 		expect(reminder.body).not.toContain('personen geïnteresseerd in het antwoord op deze vraag.');
 	});
 
@@ -292,19 +312,25 @@ describe('sendReminders', () => {
 		const asker = await createUser('Vera Vraagsteller');
 		const moderator = await createUser('Mo Moderator');
 
-		const { question } = await createQuestionApproved({ asker, politicianUser, moderator, overdue: true });
+		const { question } = await createQuestionApproved({
+			asker,
+			politicianUser,
+			moderator,
+			overdue: true
+		});
 
 		const follower = await createUser('Fatima Volger');
 		await follow(question.slug, follower.id);
 		expect(await countForQuestion(question.id, null)).toMatchObject({ followers: 2 });
 
-		await sendReminders();
+		await sendReminderToPoliticians();
 
-		const reminder = (await db
-			.select()
-			.from(schema.outbox)
-			.where(eq(schema.outbox.recipient, politicianUser.email)))[0];
-		expect(reminder.body).toContain('Er zijn 2 personen geïnteresseerd in het antwoord op deze vraag.');
+		const reminder = (
+			await db.select().from(schema.outbox).where(eq(schema.outbox.recipient, politicianUser.email))
+		)[0];
+		expect(reminder.body).toContain(
+			'Er zijn 2 personen geïnteresseerd in het antwoord op deze vraag.'
+		);
 	});
 
 	test('includes follower information if there is more than 1', async () => {
@@ -312,7 +338,12 @@ describe('sendReminders', () => {
 		const asker = await createUser('Vera Vraagsteller');
 		const moderator = await createUser('Mo Moderator');
 
-		const { question } = await createQuestionApproved({ asker, politicianUser, moderator, overdue: true });
+		const { question } = await createQuestionApproved({
+			asker,
+			politicianUser,
+			moderator,
+			overdue: true
+		});
 
 		const follower1 = await createUser('Fatima1 Volger');
 		await follow(question.slug, follower1.id);
@@ -320,12 +351,83 @@ describe('sendReminders', () => {
 		await follow(question.slug, follower2.id);
 		expect(await countForQuestion(question.id, null)).toMatchObject({ followers: 3 });
 
-		await sendReminders();
+		await sendReminderToPoliticians();
 
-		const reminder = (await db
+		const reminder = (
+			await db.select().from(schema.outbox).where(eq(schema.outbox.recipient, politicianUser.email))
+		)[0];
+		expect(reminder.body).toContain(
+			'Er zijn 3 personen geïnteresseerd in het antwoord op deze vraag.'
+		);
+	});
+});
+
+describe('sendReminderToAskers', () => {
+	test('queues reminders for questions to be sent', async () => {
+		const recipients = [];
+		const questions = [];
+		for (let index = 0; index < 4; index++) {
+			const overdueDate = overdueDateAsker();
+			const { politicianUser } = await createPolitician();
+			const { politicianUser: proposedPoliticianUser, politician: proposedPolitician } = await createPolitician();
+			const asker = await createUser('Vera Vraagsteller');
+			const moderator = await createUser('Mo Moderator');
+
+			const question = await createQuestionPendingWrongPolitician({
+				asker,
+				politicianUser,
+			  proposedPoliticianUser,
+			  proposedPolitician,
+				moderator,
+				createdAtQuestion: overdueDate,
+				createdAtAction: overdueDate
+			});
+
+			questions.push(question);
+			recipients.push(asker.email);
+		}
+
+		await sendReminderToAskers();
+
+		const rows = await db
 			.select()
 			.from(schema.outbox)
-			.where(eq(schema.outbox.recipient, politicianUser.email)))[0];
-		expect(reminder.body).toContain('Er zijn 3 personen geïnteresseerd in het antwoord op deze vraag.');
+			.where(inArray(schema.outbox.recipient, recipients));
+		expect(rows).toHaveLength(4);
+		expect(rows.filter((row) => row.status === 'queued' && row.attempts === 0)).toHaveLength(4);
+		for (const question of questions) {
+			expect((await getQuestion(question.id)).remindedAt).toBeNull();
+			expect((await getQuestion(question.id)).askerRemindedAt).not.toBeNull();
+		}
+	});
+
+	test('set the right properties', async () => {
+		const overdueDate = overdueDateAsker();
+		const { politicianUser } = await createPolitician();
+		const { politicianUser: proposedPoliticianUser, politician: proposedPolitician } = await createPolitician();
+		const asker = await createUser('Vera Vraagsteller');
+		const moderator = await createUser('Mo Moderator');
+
+		const question = await createQuestionPendingWrongPolitician({
+			asker,
+			politicianUser,
+			proposedPoliticianUser,
+			proposedPolitician,
+			moderator,
+			createdAtQuestion: overdueDate,
+			createdAtAction: overdueDate
+		});
+
+		await sendReminderToAskers();
+
+		const reminder = (
+			await db.select().from(schema.outbox).where(eq(schema.outbox.recipient, asker.email))
+		)[0];
+		expect(reminder.kind).toBe('question-reminder-asker');
+		expect(reminder.questionId).toBe(question.id);
+		expect(reminder.replyTo).toBeNull();
+		expect(reminder.subject).toBe(
+			`Herinnering: voorgestelde wijziging Kamerlid voor jouw vraag`
+		);
 	});
 });

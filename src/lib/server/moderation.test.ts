@@ -10,8 +10,8 @@ import {
 	getAnswerAudit,
 	getQuestion
 } from '$lib/test-utils';
-import { createAnswer, timeDiff } from '$e2e/test-utils';
-import { DAY_MS } from '$lib/general';
+import { createAnswer, getLastModerationActionForQuestion, timeDiff } from '$e2e/test-utils';
+import { DAY_MS, SEND_ASKER_REMINDER_AFTER_DAYS } from '$lib/general';
 
 const testEnv = vi.hoisted(() => ({
 	DIVERSION_EMAIL: '',
@@ -250,7 +250,7 @@ describe('moderateQuestion', () => {
 			note: 'prima vraag'
 		});
 
-		expect(result).toEqual({ action: 'approved' });
+		expect(result).toMatchObject({ action: 'approved' });
 		const stored = await getQuestion(question.id);
 		expect(stored.status).toBe('approved');
 		expect(stored.emailToken).not.toBeNull();
@@ -304,7 +304,7 @@ describe('moderateQuestion', () => {
 			action: 'rejected'
 		});
 
-		expect(result).toEqual({ action: 'rejected' });
+		expect(result).toMatchObject({ action: 'rejected' });
 		const stored = await getQuestion(question.id);
 		expect(stored.status).toBe('rejected');
 		expect(stored.emailToken).toBeNull();
@@ -329,7 +329,7 @@ describe('moderateQuestion', () => {
 			action: 'rejected'
 		});
 
-		expect(first).toEqual({ action: 'approved' });
+		expect(first).toMatchObject({ action: 'approved' });
 		expect(second).toEqual({ error: 'already-handled' });
 		expect((await getQuestion(question.id)).status).toBe('approved');
 		const auditRows = await db
@@ -391,6 +391,58 @@ describe('moderateQuestion', () => {
 
 		const stored = await getQuestion(question.id);
 		expect(timeDiff(stored.referenceDate, new Date())).toBeLessThan(100);
+	});
+
+	test('sends a mail to asker when proposing other politician', async () => {
+		const { question, asker } = await createQuestionAndUsers();
+		const moderator = await createUser('Mo Moderator');
+		const { politician: otherPolitician, politicianUser } = (await createPolitician('Other Politician'));
+
+		const result = await moderation.moderateQuestion({
+			questionId: question.id,
+			moderatorId: moderator.id,
+			action: 'pending-wrong-politician',
+			proposedPolitician: { ...otherPolitician, name: politicianUser.name }
+		});
+
+		expect(result).toMatchObject({ action: 'pending-wrong-politician' });
+
+		const mails = await getEnqueuedMails(question.id);
+		expect(mails).toHaveLength(1);
+		const askerMail = mails.find((mail) => mail.kind === 'moderation-notification');
+		expect(askerMail).toMatchObject({ recipient: asker.email });
+		expect(askerMail?.body).toContain(`${testEnv.ORIGIN}/vragen/${question.slug}`);
+		expect(askerMail?.body).toContain('Je vraag is gesteld aan een Kamerlid die geen woordvoerder is op het onderwerp van jouw vraag')
+	});
+
+	test('resets askerRemindedAt when proposing other politician', async () => {
+		const overdueDate = new Date(new Date().getTime() - (SEND_ASKER_REMINDER_AFTER_DAYS + 10) * DAY_MS);
+		const moderator = await createUser('Mo Moderator');
+		const { question } = await createQuestionAndUsers(
+			{
+				status: 'pending-wrong-politician',
+				createdAt: overdueDate,
+				askerRemindedAt: overdueDate
+			},
+			false,
+			moderator
+		);
+		expect(question.askerRemindedAt).not.toBeNull();
+		let moderationAction = await getLastModerationActionForQuestion(question.id);
+		expect(timeDiff(moderationAction.createdAt, overdueDate)).toBeLessThan(100);
+
+		const result = await moderation.moderateQuestion({
+			questionId: question.id,
+			moderatorId: moderator.id,
+			action: 'pending-wrong-politician'
+		});
+
+		expect(result).toMatchObject({ action: 'pending-wrong-politician' });
+		const stored = await getQuestion(question.id);
+		expect(stored.status).toBe('pending-wrong-politician');
+		expect(stored.askerRemindedAt).toBeNull();
+		moderationAction = await getLastModerationActionForQuestion(question.id);
+		expect(timeDiff(moderationAction.createdAt, new Date())).toBeLessThan(100);
 	});
 });
 

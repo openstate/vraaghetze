@@ -174,7 +174,8 @@ export const moderationAction = pgTable(
 export type OutboxKind =
 	| 'question-confirmation'
 	| 'question-notification'
-	| 'question-reminder'
+	| 'question-reminder' // TODO refactor to question-reminder-politician - also migrate db
+	| 'question-reminder-asker'
 	| 'moderation-notification'
 	| 'answer-notification'
 	| 'follow-notification'

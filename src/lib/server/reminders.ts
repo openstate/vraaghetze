@@ -14,9 +14,10 @@ import {
 	isNotNull,
 	notExists
 } from 'drizzle-orm';
-import { alias, type PgSelect } from 'drizzle-orm/pg-core';
+import { type PgSelect } from 'drizzle-orm/pg-core';
 import { db, schema, type Transaction } from './db';
 import type { ListQuestionType } from './moderation';
+import { newerAnswer, newerModerationAction, pendingAnswer, politicianUser } from './general';
 
 export type ReminderStats =
 	| 'nNotAnswered'
@@ -25,10 +26,6 @@ export type ReminderStats =
 	| 'nOverdueNoReminder'
 	| 'nAlreadyReminded'
 	| 'nUnverified';
-
-const politicianUser = alias(schema.user, 'politicianUser');
-const newerAnswer = alias(schema.answer, 'newerAnswer');
-const pendingAnswer = alias(schema.answer, 'pendingAnswer');
 
 export const reminderStats = async (reminderDate: Date): Promise<Record<ReminderStats, number>> => {
 	// Total not answered
@@ -65,6 +62,23 @@ const latestAnswerModeratorView = and(
 				and(
 					eq(newerAnswer.questionId, schema.question.id),
 					gt(newerAnswer.createdAt, schema.answer.createdAt)
+				)
+			)
+	)
+);
+
+const latestPendingWrongPoliticianAction = and(
+	eq(schema.moderationAction.questionId, schema.question.id),
+	eq(schema.moderationAction.action, 'pending-wrong-politician'),
+	notExists(
+		db
+			.select({ newer: sql`1` })
+			.from(newerModerationAction)
+			.where(
+				and(
+					eq(newerModerationAction.questionId, schema.question.id),
+					eq(newerModerationAction.action, 'pending-wrong-politician'),
+					gt(newerModerationAction.createdAt, schema.moderationAction.createdAt)
 				)
 			)
 	)
@@ -195,7 +209,7 @@ export const remindersOverdue = async (reminderDate: Date) => {
 	return questions;
 };
 
-const remindersToRemindFilter = async <T extends PgSelect>(q: T, reminderDate: Date) => {
+const remindersToPoliticiansFilter = async <T extends PgSelect>(q: T, reminderDate: Date) => {
 	// All approved and overdue questions, except:
 	// 	- with an non-rejected answer
 	const pendingAnswerQuery = db
@@ -226,7 +240,7 @@ const remindersToRemindFilter = async <T extends PgSelect>(q: T, reminderDate: D
 };
 
 const reminderStatToRemind = async (reminderDate: Date) => {
-	const [{ nTotal: nToRemind }] = await remindersToRemindFilter(
+	const [{ nTotal: nToRemind }] = await remindersToPoliticiansFilter(
 		db
 			.select({ nTotal: countDistinct(schema.question.id) })
 			.from(schema.question)
@@ -237,8 +251,8 @@ const reminderStatToRemind = async (reminderDate: Date) => {
 	return nToRemind;
 };
 
-export const remindersToRemind = async (reminderDate: Date) => {
-	const questions: ListQuestionType[] = await remindersToRemindFilter(
+export const remindersToPoliticians = async (reminderDate: Date) => {
+	const questions: ListQuestionType[] = await remindersToPoliticiansFilter(
 		db
 			.selectDistinct(questionStatFields) // TODO: may select questions multiple times due to fields from other tables in questionStatFields
 			.from(schema.question)
@@ -265,10 +279,7 @@ const remindersOverdueNoReminderFilter1 = async <T extends PgSelect>(q: T, remin
 				eq(schema.question.status, 'approved'),
 				isNull(schema.question.remindedAt),
 				lt(schema.question.referenceDate, reminderDate),
-				or(
-					isNotNull(schema.answer.id),
-					isNotNull(schema.question.remindedAt)
-				)
+				or(isNotNull(schema.answer.id), isNotNull(schema.question.remindedAt))
 			)
 		);
 
@@ -424,4 +435,37 @@ export const setRemindedAt = async (tx: Transaction, questionId: string) => {
 		.update(schema.question)
 		.set({ remindedAt: new Date() })
 		.where(eq(schema.question.id, questionId));
+};
+
+export const setAskerRemindedAt = async (tx: Transaction, questionId: string) => {
+	await tx
+		.update(schema.question)
+		.set({ askerRemindedAt: new Date() })
+		.where(eq(schema.question.id, questionId));
+};
+
+export const remindersToAskers = async(reminderDate: Date) => {
+	const questions = await db
+		.select({
+			id: schema.question.id,
+			userId: schema.question.userId,
+			assigneeId: schema.question.assigneeId,
+			assigneeSlug: schema.politician.slug,
+			slug: schema.question.slug,
+			title: schema.question.title,
+			askerRemindedAt: schema.question.askerRemindedAt
+		})
+		.from(schema.question)
+		.innerJoin(schema.moderationAction, latestPendingWrongPoliticianAction)
+		.innerJoin(schema.user, eq(schema.question.userId, schema.user.id))
+		.innerJoin(schema.politician, eq(schema.politician.userId, schema.question.assigneeId))
+		.where(
+			and(
+				eq(schema.question.status, 'pending-wrong-politician'),
+				isNull(schema.question.askerRemindedAt),
+				lt(schema.moderationAction.createdAt, reminderDate)
+			)
+		);
+
+	return questions;
 };

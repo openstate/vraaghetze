@@ -31,7 +31,6 @@ import {
 	getQuestion,
 	getQuestionBySlug,
 	getStatus,
-	newerAnswer,
 	updatePolitician,
 	type QuestionType
 } from '$lib/server/questions';
@@ -49,9 +48,7 @@ import { validateForm } from './utils/forms';
 import { getBasicUserInfoById, type UserType } from './auth';
 import { jsonCodec } from './utils/zod';
 import type { AnswerStatus, InboxStatus, QuestionStatus } from '$lib/moderation';
-
-const politicianUser = alias(schema.user, 'politicianUser');
-const moderatorUser = alias(schema.user, 'moderatorUser');
+import { newerAnswer, moderatorUser, politicianUser } from './general';
 
 const AUTOMATIC_REJECTION_NOTE =
 	'Automatisch genegeerd omdat een ander antwoord op deze vraag is goedgekeurd.';
@@ -95,6 +92,7 @@ export type ListQuestionQueueType = {
 	politicianSlug: string;
 	fraction: string | null;
 	fractionName: string | null;
+	askerRemindedAt: Date | null;
 };
 
 // only verified questions enter the queue; unverified ones get their own list with a
@@ -113,7 +111,8 @@ export async function listQuestionQueue() {
 				politicianName: politicianUser.name,
 				politicianSlug: schema.politician.slug,
 				fraction: schema.fraction.abbreviation,
-				fractionName: schema.fraction.name
+				fractionName: schema.fraction.name,
+				askerRemindedAt: schema.question.askerRemindedAt
 			},
 			moderationAction: {
 				...getTableColumns(schema.moderationAction),
@@ -536,11 +535,12 @@ type QuestionModeration = {
 	moderatorId: string;
 	action: ModerationAction;
 	note?: string;
-	proposedPolitician?: PoliticianType;
+	proposedPolitician?: Pick<PoliticianType, 'name' | 'slug'>;
 	rejectionReason?: string;
 	meta?: MetaType;
 	createdAtOffset?: boolean;
 	tx?: Transaction;
+	sendMail?: boolean;
 };
 
 export async function moderateQuestion(args: QuestionModeration) {
@@ -553,7 +553,7 @@ export async function moderateQuestion(args: QuestionModeration) {
 	}
 }
 
-async function moderateQuestionImplementation({
+export async function moderateQuestionImplementation({
 	questionId,
 	moderatorId,
 	action,
@@ -562,7 +562,8 @@ async function moderateQuestionImplementation({
 	rejectionReason,
 	meta,
 	createdAtOffset,
-	tx
+	tx,
+	sendMail
 }: QuestionModeration) {
 	// the guard makes double-clicks and concurrent moderators a no-op instead of a
 	// double action, and ensures only verified questions are ever approved/rejected
@@ -574,7 +575,9 @@ async function moderateQuestionImplementation({
 		.set(
 			action === 'approved'
 				? { status: questionStatus, emailToken: crypto.randomUUID(), referenceDate: new Date() }
-				: { status: questionStatus }
+				: action === 'pending-wrong-politician'
+					? { status: questionStatus, askerRemindedAt: null }
+				  : { status: questionStatus }
 		)
 		.where(
 			and(
@@ -620,7 +623,7 @@ async function moderateQuestionImplementation({
 	// When creating multiple moderationAction's in a single transaction they will receive the same createdAt and ordering will be undecided.
 	// This offset is an ugly solution to keep ordering functional.
 	const createdAt = createdAtOffset ? new Date(Date.now() + 1000) : new Date();
-	await tx.insert(schema.moderationAction).values({
+	const [moderationAction] = await tx.insert(schema.moderationAction).values({
 		id: crypto.randomUUID(),
 		moderatorId,
 		questionId,
@@ -629,16 +632,18 @@ async function moderateQuestionImplementation({
 		note,
 		meta,
 		createdAt
-	});
+	}).returning();
 
-	// enqueue notification emails to asker/politician on the moderated question
-	if (action === 'approved') await enqueueApprovalMails(tx, question);
-	else if (action === 'rejected') await enqueueRejectionMail(tx, question, rejectionReason ?? '');
-	else if (action === 'pending-wrong-politician' && proposedPolitician)
-		await enqueueProposedPoliticianMail(tx, question, proposedPolitician);
+	if (sendMail || typeof sendMail === 'undefined') {
+		// enqueue notification emails to asker/politician on the moderated question
+		if (action === 'approved') await enqueueApprovalMails(tx, question);
+		else if (action === 'rejected') await enqueueRejectionMail(tx, question, rejectionReason ?? '');
+		else if (action === 'pending-wrong-politician' && proposedPolitician)
+			await enqueueProposedPoliticianMail(tx, question, proposedPolitician);
+	}
 
 	// Note: question contains emailToken - do not return from this function
-	return { action };
+	return { action, moderationAction };
 }
 
 type AutomatedPoliticianChangeType = {
@@ -759,7 +764,7 @@ export async function moderatedPoliticianChange({
 	});
 }
 
-export async function getProposedPoliticianModerationAction(question: QuestionType) {
+export async function getProposedPoliticianModerationAction(question: Pick<QuestionType, 'id'>) {
 	const [moderationAction] = await db
 		.select()
 		.from(schema.moderationAction)
