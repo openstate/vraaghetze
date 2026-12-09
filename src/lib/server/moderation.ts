@@ -196,7 +196,7 @@ export async function listAnswerQueue() {
 				politicianSlug: schema.politician.slug,
 				fraction: schema.fraction.abbreviation,
 				fractionName: schema.fraction.name,
-				sentTo: schema.user.email,
+				sentTo: politicianUser.email,
 				receivedFrom: schema.inbox.fromAddress
 			},
 			moderationAction: schema.moderationAction
@@ -251,7 +251,7 @@ export async function getAnswerEnriched(answerId: string): Promise<ListAnswerTyp
 			politicianSlug: schema.politician.slug,
 			fraction: schema.fraction.abbreviation,
 			fractionName: schema.fraction.name,
-			sentTo: schema.user.email,
+			sentTo: politicianUser.email,
 			receivedFrom: schema.inbox.fromAddress
 
 		})
