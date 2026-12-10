@@ -31,3 +31,5 @@ vite.config.ts.timestamp-*
 static/fonts
 
 docs/
+
+*.swp
