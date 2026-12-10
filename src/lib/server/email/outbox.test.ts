@@ -368,17 +368,10 @@ describe('sendReminderToAskers', () => {
 		const questions = [];
 		for (let index = 0; index < 4; index++) {
 			const overdueDate = overdueDateAsker();
-			const { politicianUser } = await createPolitician();
-			const { politicianUser: proposedPoliticianUser, politician: proposedPolitician } = await createPolitician();
 			const asker = await createUser('Vera Vraagsteller');
-			const moderator = await createUser('Mo Moderator');
 
 			const question = await createQuestionPendingWrongPolitician({
 				asker,
-				politicianUser,
-			  proposedPoliticianUser,
-			  proposedPolitician,
-				moderator,
 				createdAtQuestion: overdueDate,
 				createdAtAction: overdueDate
 			});
@@ -403,17 +396,10 @@ describe('sendReminderToAskers', () => {
 
 	test('set the right properties', async () => {
 		const overdueDate = overdueDateAsker();
-		const { politicianUser } = await createPolitician();
-		const { politicianUser: proposedPoliticianUser, politician: proposedPolitician } = await createPolitician();
 		const asker = await createUser('Vera Vraagsteller');
-		const moderator = await createUser('Mo Moderator');
 
 		const question = await createQuestionPendingWrongPolitician({
 			asker,
-			politicianUser,
-			proposedPoliticianUser,
-			proposedPolitician,
-			moderator,
 			createdAtQuestion: overdueDate,
 			createdAtAction: overdueDate
 		});

@@ -6,6 +6,7 @@ import {
 	gt,
 	inArray,
 	isNull,
+	lt,
 	ne,
 	notExists,
 	or,
@@ -21,6 +22,8 @@ import type { AnswerStatus, QuestionStatus } from '$lib/moderation';
 import type { QuestionFollowersType } from '$lib/questions';
 import { getFollowersInformation } from './follows';
 import { newerAnswer, politicianUser } from './general';
+import { DAY_MS, REMOVE_QUESTION_AFTER_WEEKS } from '$lib/general';
+import { formatDateTime } from '$lib/date-time';
 
 // approved rows for everyone, a signed-in user also sees their own regardless of status
 export const isVisibleTo = (table: typeof schema.question, viewerId: string | null) =>
@@ -691,3 +694,46 @@ export async function disownQuestion(slug: string, userId: string) {
 
 	return disowned.length > 0;
 }
+
+export const questionsToRemove = async(reminderDate: Date) => {
+	const questions = await db
+		.select({
+			id: schema.question.id
+		})
+		.from(schema.question)
+		.where(
+			and(
+				eq(schema.question.status, 'pending-wrong-politician'),
+				lt(schema.question.askerRemindedAt, reminderDate)
+			)
+		);
+
+	return questions;
+};
+
+// Remove questions
+// 	- for which a different politician was proposed and the Asker has not responded after the reminder was sent
+export const removeQuestions = async () => {
+	const reminderDate = new Date(Date.now() - REMOVE_QUESTION_AFTER_WEEKS * 7 * DAY_MS);
+	const questions = await questionsToRemove(reminderDate);
+
+	console.info(
+		`${formatDateTime(new Date())} Deleting ${questions.length} questions because askers did not respond to proposed politician change`
+	);
+
+	const question_ids = questions.map(q => q.id);
+
+	await db.transaction(async (tx) => {
+		await tx
+			.delete(schema.moderationAction)
+			.where(
+				inArray(schema.moderationAction.questionId, question_ids)
+			);
+
+		await tx
+			.delete(schema.question)
+			.where(
+				inArray(schema.question.id, question_ids)
+			);
+	});
+};

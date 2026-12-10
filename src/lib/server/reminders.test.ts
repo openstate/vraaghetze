@@ -94,7 +94,7 @@ async function insertQuestionAndModerationActionWrongPolitician(
 	});
 
 	if (overrides.askerRemindedAt) { // This is set to null inside moderateQuestion
-		await db.update(schema.question).set({ askerRemindedAt: overrides.askerRemindedAt}).where(eq(schema.question.id, question.id));
+		await db.update(schema.question).set({ askerRemindedAt: overrides.askerRemindedAt }).where(eq(schema.question.id, question.id));
 	}
 
 	return { question, moderationAction };
@@ -120,25 +120,52 @@ const createQuestionPending = async (options: CreateType) => {
 };
 
 type CreateTypeProposed = {
+	asker?: typeof schema.user.$inferInsert;
+	politicianUser?: typeof schema.user.$inferInsert;
+	proposedPoliticianUser?: typeof schema.user.$inferInsert;
+	proposedPolitician?: typeof schema.politician.$inferInsert;
+	moderator?: typeof schema.user.$inferInsert;
+	overdue?: boolean;
+	askerRemindedAt?: Date;
+	createdAtQuestion: Date;
+	createdAtAction: Date;
+};
+
+type CreateTypeProposedShortcut = {
 	asker: typeof schema.user.$inferInsert;
 	politicianUser: typeof schema.user.$inferInsert;
 	proposedPoliticianUser: typeof schema.user.$inferInsert;
 	proposedPolitician: typeof schema.politician.$inferInsert;
 	moderator?: typeof schema.user.$inferInsert;
 	overdue?: boolean;
-	askerRemindedAt?: Date;
-	createdAtQuestion?: Date;
-	createdAtAction?: Date;
 };
 
-const createQuestionPendingWrongPoliticianShortcut = async (options: CreateTypeProposed) => {
-	const createdAt = options.overdue ? createdAtOverdue() : createdAtRecent();
-	options.createdAtQuestion = createdAt;
-	options.createdAtAction = createdAt;
+const createQuestionPendingWrongPoliticianShortcut = async (shortcutOptions: CreateTypeProposedShortcut) => {
+	const { overdue, ...rest} = shortcutOptions;
+	const createdAt = overdue ? createdAtOverdue() : createdAtRecent();
+	const options = {
+		...rest,
+		createdAtQuestion: createdAt,
+		createdAtAction: createdAt
+	}
 	return createQuestionPendingWrongPolitician(options);
 };
 
 export const createQuestionPendingWrongPolitician = async (options: CreateTypeProposed) => {
+	if (!options.asker) options.asker = await createUser('Vera Vraagsteller');
+	if (!options.politicianUser) {
+		const { politicianUser } = await createPolitician();
+		options.politicianUser = politicianUser;
+	}
+	if (!options.proposedPolitician || !options.proposedPoliticianUser) {
+		const { politicianUser: proposedPoliticianUser, politician: proposedPolitician } = await createPolitician();
+		options.proposedPolitician = proposedPolitician;
+		options.proposedPoliticianUser = proposedPoliticianUser;
+	}
+	if (!options.moderator) {
+		options.moderator = await createUser('Mo Moderator');
+	}
+
 	const { question, moderationAction } = await insertQuestionAndModerationActionWrongPolitician(
 		options.asker,
 		options.politicianUser,
@@ -374,18 +401,9 @@ describe('reminders to askers', () => {
 	}
 
 	test('returns question if not reminded yet and overdue', async () => {
-		const { politicianUser } = await createPolitician();
-		const { politicianUser: proposedPoliticianUser, politician: proposedPolitician } = await createPolitician();
-		const asker = await createUser('Vera Vraagsteller');
-		const moderator = await createUser('Mo Moderator');
 		const overdueDate = overdueDateAsker();
 
 		const question = await createQuestionPendingWrongPolitician({
-			asker,
-			politicianUser,
-			proposedPoliticianUser,
-			proposedPolitician,
-			moderator,
 			createdAtQuestion: overdueDate,
 			createdAtAction: overdueDate
 		});
@@ -395,17 +413,7 @@ describe('reminders to askers', () => {
 	});
 
 	test('does not return question if not reminded yet and not overdue', async () => {
-		const { politicianUser } = await createPolitician();
-		const { politicianUser: proposedPoliticianUser, politician: proposedPolitician } = await createPolitician();
-		const asker = await createUser('Vera Vraagsteller');
-		const moderator = await createUser('Mo Moderator');
-
 		await createQuestionPendingWrongPolitician({
-			asker,
-			politicianUser,
-			proposedPoliticianUser,
-			proposedPolitician,
-			moderator,
 			createdAtQuestion: overdueDateAsker(),
 			createdAtAction: recentDateAsker()
 		});
@@ -415,18 +423,9 @@ describe('reminders to askers', () => {
 	});
 
 	test('does not return question if overdue but already reminded', async () => {
-		const { politicianUser } = await createPolitician();
-		const { politicianUser: proposedPoliticianUser, politician: proposedPolitician } = await createPolitician();
-		const asker = await createUser('Vera Vraagsteller');
-		const moderator = await createUser('Mo Moderator');
 		const overdueDate = overdueDateAsker();
 
 		await createQuestionPendingWrongPolitician({
-			asker,
-			politicianUser,
-			proposedPoliticianUser,
-			proposedPolitician,
-			moderator,
 			askerRemindedAt: recentDateAsker(),
 			createdAtQuestion: overdueDate,
 			createdAtAction: overdueDate
@@ -439,17 +438,10 @@ describe('reminders to askers', () => {
 	test('does not return question if multiple moderation actions and latest is not overdue', async () => {
 		// There is an overdue pending-wrong-politician moderation action
 		// There is a later not-overdue pending-wrong-politician moderation action
-		const { politicianUser } = await createPolitician();
-		const { politicianUser: proposedPoliticianUser, politician: proposedPolitician } = await createPolitician();
-		const asker = await createUser('Vera Vraagsteller');
 		const moderator = await createUser('Mo Moderator');
 		const overdueDate = overdueDateAsker();
 
 		const question = await createQuestionPendingWrongPolitician({
-			asker,
-			politicianUser,
-			proposedPoliticianUser,
-			proposedPolitician,
 			moderator,
 			createdAtQuestion: overdueDate,
 			createdAtAction: overdueDate

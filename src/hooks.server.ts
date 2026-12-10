@@ -14,6 +14,7 @@ import {
 } from '$lib/server/email/outbox';
 import { authorizeAdmin, authorizeModerator } from '$lib/server/moderation';
 import type { ENV_TYPE } from '$lib/general';
+import { removeQuestions } from '$lib/server/questions';
 
 export const init: ServerInit = () => {
 	if (building || env.BACKGROUND_JOBS_ENABLED === 'false') return;
@@ -38,6 +39,12 @@ export const init: ServerInit = () => {
 	new Cron('30 19 * * *', { timezone: 'Europe/Amsterdam' }, () =>
 		sendReminderToAskers().catch((error) =>
 			console.error('Sending reminders to askers failed:', error)
+		)
+	);
+
+	new Cron('0 20 * * *', { timezone: 'Europe/Amsterdam' }, () =>
+		removeQuestions().catch((error) =>
+			console.error('Removing questions failed:', error)
 		)
 	);
 
