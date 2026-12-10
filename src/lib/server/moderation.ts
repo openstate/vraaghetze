@@ -15,7 +15,6 @@ import {
 	SQL,
 	getTableColumns
 } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
 import { error } from '@sveltejs/kit';
 import { db, schema, type Transaction } from '$lib/server/db';
 import {
@@ -49,6 +48,7 @@ import { getBasicUserInfoById, type UserType } from './auth';
 import { jsonCodec } from './utils/zod';
 import type { AnswerStatus, InboxStatus, QuestionStatus } from '$lib/moderation';
 import { newerAnswer, moderatorUser, politicianUser } from './general';
+import { rejectionKeys, type rejectionKeyType } from '$lib/moderation';
 
 const AUTOMATIC_REJECTION_NOTE =
 	'Automatisch genegeerd omdat een ander antwoord op deze vraag is goedgekeurd.';
@@ -929,7 +929,7 @@ type defaultAnswerModerationActionResult = {
 	redactedBody?: string;
 };
 
-type DefaultReturnValues = {
+type ModerateAnswerDefaultReturnValues = {
 	action: AnswerModerationType,
 	answerId: string;
 };
@@ -939,7 +939,7 @@ export const defaultAnswerModerationAction = async ({
 	user
 }: defaultAnswerModerationActionType): Promise<defaultAnswerModerationActionResult> => {
 	const result = await validateForm(request, answerModerationSchema);
-	const defaultReturnValues: DefaultReturnValues = { action: result.data.action as AnswerModerationType, answerId: '' };
+	const defaultReturnValues: ModerateAnswerDefaultReturnValues = { action: result.data.action as AnswerModerationType, answerId: '' };
 	if (!result.valid || !user)
 		return { ...defaultReturnValues, success: false, statusCode: 400, message: 'Ongeldige aanvraag.' };
 
@@ -977,25 +977,27 @@ export const defaultAnswerModerationAction = async ({
 };
 
 const processTemporaryModerationAction = async (
-	defaultReturnValues: DefaultReturnValues,
+	defaultReturnValues: ModerateAnswerDefaultReturnValues,
 	userId: string,
 	result: Awaited<ReturnType<typeof validateForm<typeof answerModerationSchema>>>
 ): Promise<defaultAnswerModerationActionResult | undefined> => {
 	if (['redact', 'preview', 'addRedaction'].includes(defaultReturnValues.action)) {
 		const data = result.data as RedactModerationType;
-		const redactedBody = await calculateRedactedBody({
-			answerId: data.answerId,
-			searchTexts: data.searchTexts,
-			replaceTexts: data.replaceTexts
-		});
+		const redactedBody = await calculateRedactedBody(
+			data.searchTexts,
+			data.replaceTexts,
+			data.answerId,
+			undefined
+		);
 
 		if (defaultReturnValues.action == 'redact') {
 			await commitRedaction(
 				userId,
-				data.answerId,
 				data.searchTexts,
 				data.replaceTexts,
-				redactedBody
+				redactedBody,
+				data.answerId,
+				undefined
 			);
 
 			return {
@@ -1044,13 +1046,209 @@ const processTemporaryModerationAction = async (
 	}
 };
 
+export const questionModerationSchema = z.discriminatedUnion('action', [
+	z.object({
+		questionId: z.string().min(1),
+		action: z.literal('approved'),
+		note: z.string().trim().optional()
+	}),
+	z.object({
+		questionId: z.string().min(1),
+		action: z.literal('rejected'),
+		rejectionReason: z
+			.string()
+			.trim()
+			.nonempty()
+			.refine((str) => {
+				const reasons = str.split(',') as rejectionKeyType[];
+				for (const reason of reasons) {
+					if (!rejectionKeys.includes(reason)) return false;
+				}
+				return true;
+			}),
+		note: z.string().trim().optional()
+	}),
+	z.object({
+		questionId: z.string().min(1),
+		action: z.literal('note-added'),
+		note: z.string().trim()
+	}),
+	z.object({
+		questionId: z.string().min(1),
+		proposedPoliticianSlug: z.string().min(1),
+		action: z.literal('pending-wrong-politician')
+	}),
+	z.object({
+		action: z.literal('redact'),
+		questionId: z.string().min(1),
+		searchTexts: jsonCodec(z.array(z.string())),
+		replaceTexts: jsonCodec(z.array(z.string()))
+	}),
+	z.object({
+		action: z.literal('preview'),
+		questionId: z.string().min(1),
+		searchTexts: jsonCodec(z.array(z.string())),
+		replaceTexts: jsonCodec(z.array(z.string()))
+	}),
+	z.object({
+		action: z.literal('addRedaction'),
+		questionId: z.string().min(1),
+		searchTexts: jsonCodec(z.array(z.string())),
+		replaceTexts: jsonCodec(z.array(z.string()))
+	})
+]);
+export type QuestionModerationType = z.infer<typeof questionModerationSchema>['action'];
+
+type RedactQuestionModerationType = Pick<
+	Extract<z.infer<typeof questionModerationSchema>, { action: 'redact' }>,
+	'questionId' | 'searchTexts' | 'replaceTexts'
+>;
+
+type defaultQuestionModerationActionResult = {
+	success: boolean;
+	action: QuestionModerationType;
+	statusCode?: number;
+	message?: string;
+	flashType?: 'success' | 'neutral' | 'error';
+	questionId?: string;
+	searchTexts?: string[];
+	replaceTexts?: string[];
+	redactedBody?: string;
+};
+
+type ModerateQuestionDefaultReturnValues = {
+	action: QuestionModerationType,
+	questionId: string;
+};
+
+export const defaultQuestionModerationAction = async ({
+	request,
+	user
+}: defaultAnswerModerationActionType): Promise<defaultQuestionModerationActionResult> => {
+	const result = await validateForm(request, questionModerationSchema);
+	const defaultReturnValues: ModerateQuestionDefaultReturnValues = { action: result.data.action as QuestionModerationType, questionId: '' };
+	if (!result.valid || !user)
+		return { ...defaultReturnValues, success: false, statusCode: 400, message: 'Ongeldige aanvraag.' };
+
+	defaultReturnValues.questionId = result.data.questionId;
+
+	const processed = await processTemporaryModerationActionQuestion(defaultReturnValues, user.id, result);
+	if (processed) return processed;
+
+	const note = ("note" in result.data) ? result.data.note: undefined;
+	const rejectionReason = ("rejectionReason" in result.data) ? result.data.rejectionReason: '';
+	const proposedPoliticianSlug = ("proposedPoliticianSlug" in result.data) ? result.data.proposedPoliticianSlug: undefined;
+	let proposedPolitician: PoliticianType | undefined = undefined;
+
+	if (result.data.action === 'pending-wrong-politician' && proposedPoliticianSlug) {
+		proposedPolitician = await bySlug(proposedPoliticianSlug);
+		// Check that politician exists and accepts questions
+		if (!proposedPolitician) {
+			return { ...defaultReturnValues, success: false, statusCode: 400, message: 'Kamerlid bestaat niet.' };
+		}
+		if (!proposedPolitician.acceptsQuestions) {
+			return { ...defaultReturnValues, success: false, statusCode: 400, message: 'Dit Kamerlid heeft ervoor gekozen niet openbaar antwoord te geven via VraagHetZe.' };
+		}
+	}
+
+	const outcome = await moderateQuestion({
+		questionId: result.data.questionId,
+		moderatorId: user.id,
+		action: defaultReturnValues.action as ModerationAction,
+		note: note,
+		proposedPolitician: proposedPolitician,
+		rejectionReason: rejectionReason
+	});
+
+	if ('error' in outcome) {
+		const message = outcome.error === 'not-verified'
+			? 'Deze vraag is nog niet bevestigd door de vraagsteller.'
+			: outcome.error === 'already-handled'
+				? 'Deze vraag is al behandeld.'
+				: 'Er is een onbekende fout opgetreden.'
+
+		return { ...defaultReturnValues, success: false, statusCode: 409, message: message };
+	}
+
+	const message =
+		defaultReturnValues.action == 'approved'
+			? 'Je hebt de vraag goedgekeurd'
+			: defaultReturnValues.action == 'rejected'
+				? 'Je hebt de vraag afgewezen'
+				: '';
+	const flashType = defaultReturnValues.action == 'approved' || defaultReturnValues.action == 'note-added' ? 'success' : 'neutral';
+
+	return {
+		...defaultReturnValues,
+		success: true,
+		statusCode: 200,
+		message,
+		flashType
+	};
+};
+
+const processTemporaryModerationActionQuestion = async (
+	defaultReturnValues: ModerateQuestionDefaultReturnValues,
+	userId: string,
+	result: Awaited<ReturnType<typeof validateForm<typeof questionModerationSchema>>>
+): Promise<defaultQuestionModerationActionResult | undefined> => {
+	if (['redact', 'preview', 'addRedaction'].includes(defaultReturnValues.action)) {
+		const data = result.data as RedactQuestionModerationType;
+		const redactedBody = await calculateRedactedBody(
+			data.searchTexts,
+			data.replaceTexts,
+			undefined,
+			data.questionId
+		);
+
+		if (defaultReturnValues.action == 'redact') {
+			await commitRedaction(
+				userId,
+				data.searchTexts,
+				data.replaceTexts,
+				redactedBody,
+				undefined,
+				data.questionId
+			);
+
+			return {
+				...defaultReturnValues,
+				success: true,
+				message: 'De vraag is geredigeerd.',
+				flashType: 'success'
+			};
+		} else {
+			const searchTexts = data.searchTexts;
+			const replaceTexts = data.replaceTexts;
+			if (defaultReturnValues.action === 'addRedaction') {
+				searchTexts.push('');
+				replaceTexts.push('<verwijderd>');
+			}
+			return {
+				...defaultReturnValues,
+				success: true,
+				redactedBody,
+				searchTexts: searchTexts,
+				replaceTexts: replaceTexts
+			};
+		}
+	}
+};
+
 // Given arrays of searchTexts and replaceTexts, replace each searchText with replaceText using the PostgreSQL
 // function regexp_replace
-const calculateRedactedBody = async ({
-	answerId,
-	searchTexts,
-	replaceTexts
-}: RedactModerationType) => {
+const calculateRedactedBody = async (
+	searchTexts: string[],
+	replaceTexts: string[],
+	answerId?: string,
+	questionId?: string
+) => {
+	if (!answerId && !questionId) throw new Error("Internal error in calculateRedactedQuestionBody (either answerId or questionId must be supplied)");
+
+	const redactingAnswer = !!answerId;
+	const useId = answerId || questionId || '';
+	const table = redactingAnswer ? schema.answer : schema.question;
+
 	let query: SQL<string> = sql`body`;
 	let toChange: SQL<string> = sql`body`;
 	if (searchTexts.length > 0) {
@@ -1062,33 +1260,41 @@ const calculateRedactedBody = async ({
 			query = segment;
 		}
 	}
-	const [answer] = await db
+	const [row] = await db
 		.select({
 			redactedBody: sql<string>`${query}`
 		})
-		.from(schema.answer)
-		.where(eq(schema.answer.id, answerId));
-	return answer.redactedBody;
+		.from(table)
+		.where(eq(table.id, useId));
+	return row.redactedBody;
 };
 
 const commitRedaction = async (
 	moderatorId: string,
-	answerId: string,
 	searchTexts: string[],
 	replaceTexts: string[],
-	redactedBody: string
+	redactedBody: string,
+	answerId?: string,
+	questionId?: string
 ) => {
+	if (!answerId && !questionId) throw new Error("Internal error in commitRedaction (either answerId or questionId must be supplied)");
+
+	const redactingAnswer = !!answerId;
+	const useId = answerId || questionId || '';
+	const table = redactingAnswer ? schema.answer : schema.question;
+	const action = redactingAnswer ? 'answer-redacted' : 'question-redacted';
+
 	await db.transaction(async (tx) => {
 		const rows = await tx
-			.select({ body: schema.answer.body })
-			.from(schema.answer)
-			.where(eq(schema.answer.id, answerId));
+			.select({ body: table.body })
+			.from(table)
+			.where(eq(table.id, useId));
 		const originalBody = rows[0].body;
 
 		await tx
-			.update(schema.answer)
+			.update(table)
 			.set({ body: redactedBody })
-			.where(eq(schema.answer.id, answerId));
+			.where(eq(table.id, useId));
 
 		const meta = {
 			searchTexts: searchTexts,
@@ -1100,8 +1306,9 @@ const commitRedaction = async (
 		await tx.insert(schema.moderationAction).values({
 			id: crypto.randomUUID(),
 			moderatorId,
-			answerId,
-			action: 'answer-redacted',
+			answerId: answerId,
+			questionId: questionId,
+			action,
 			meta
 		});
 	});

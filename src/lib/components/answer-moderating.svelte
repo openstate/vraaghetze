@@ -5,6 +5,7 @@
 	import AnswerRedacting from './answer-redacting.svelte';
 	import type { ListAnswerType } from '$lib/server/moderation';
 	import type { ActionData as AnswerListActionData } from '../../routes/modereren/antwoorden/$types';
+	import type { ActionData as AnswerActionData } from '../../routes/modereren/antwoorden/[slug]/$types';
 	import type { schema } from '$lib/server/db';
 	import DetailsDialogChangePolitician from './details-dialog-change-politician.svelte';
 	import type { CommissionsType, PoliticiansType } from '$lib/politicians';
@@ -18,7 +19,7 @@
 	}
 
 	type RedactionAnswerProps = {
-		form: AnswerListActionData;
+		form: AnswerListActionData | AnswerActionData;
 		politicians?: PoliticiansType[];
 		commissions?: CommissionsType[];
 	}

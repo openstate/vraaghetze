@@ -1,5 +1,5 @@
 <script lang="ts">
-	import OneQuestion from './one_question.svelte';
+	import OneQuestion from './one-question.svelte';
 
 	let { data, form } = $props();
 </script>
@@ -13,12 +13,15 @@
 {:else}
 	<ul class="grid gap-3">
 		{#each data.queue as entry (entry.question.id)}
-			<OneQuestion
-			 question={entry.question}
-			 moderationActions={entry.moderationActions}
-			 politicians={data.politicians}
-			 commissions={data.commissions}
-			/>
+			<li>
+				<OneQuestion
+				question={entry.question}
+				moderationActions={entry.moderationActions}
+				politicians={data.politicians}
+				commissions={data.commissions}
+				{form}
+				/>
+			</li>
 		{/each}
 	</ul>
 {/if}
