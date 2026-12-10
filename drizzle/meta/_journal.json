@@ -169,6 +169,13 @@
       "when": 1796644902134,
       "tag": "0023_flippant_the_leader",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796656081617,
+      "tag": "0024_flawless_dreadnoughts",
+      "breakpoints": true
     }
   ]
 }

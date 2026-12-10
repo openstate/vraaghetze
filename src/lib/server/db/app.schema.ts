@@ -206,6 +206,40 @@ export const outbox = pgTable(
 	]
 );
 
+export type SocialNetwork = 'mastodon' | 'bluesky';
+
+// posts announcing an approved answer, delivered by the same background job as the mail outbox
+export const socialOutbox = pgTable(
+	'social_outbox',
+	{
+		id: text().primaryKey(),
+		network: text().$type<SocialNetwork>().notNull(),
+		questionId: text()
+			.notNull()
+			.references(() => question.id, { onDelete: 'cascade' }),
+		answerId: text()
+			.notNull()
+			.references(() => answer.id, { onDelete: 'cascade' }),
+		text: text().notNull(),
+		url: text().notNull(),
+		// sent along so a retry after a lost response does not post twice: the Idempotency-Key
+		// on Mastodon, the record key on Bluesky
+		idempotencyKey: text().notNull(),
+		status: text().$type<OutboxStatus>().default('queued').notNull(),
+		attempts: integer().default(0).notNull(),
+		lastError: text(),
+		remoteUrl: text(),
+		nextAttemptAt: timestamp().defaultNow().notNull(),
+		sentAt: timestamp(),
+		createdAt: timestamp().defaultNow().notNull()
+	},
+	(table) => [
+		index('social_outbox_sweep_idx').on(table.status, table.nextAttemptAt),
+		index('social_outbox_question_id_idx').on(table.questionId),
+		unique('social_outbox_answer_network_unique').on(table.answerId, table.network)
+	]
+);
+
 const binary = customType<{
 	data: Uint8Array;
 	default: false;

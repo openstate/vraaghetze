@@ -111,6 +111,8 @@ keep formatting consistent.
 
 1. To elevate a user to the `admin` role you can use `bin/make_admin.sh`
 
+1. To answer a question, copy `send_answer.example` to `send_answer.sh`. Change the values to your liking, but make sure that `EMAIL_TOKEN` contains the email token from the relevant question in the database (use `pnpm db:studio` to inspect the database).
+
 ## Commands
 
 | Command            | Function                                                        |
@@ -187,12 +189,16 @@ The server never sends an email directly without it going through the `outbox` t
 
 Incoming email arrives via a webhook by Sendgrid to `/api/sendgrid/inbound`. If the endpoint is down, SendGrid retries for 72 hours. All emails are stored in the `inbox` table. The webhook has a token in the URL to secure the endpoint. SvelteKit's default CSRF check and the basic authentication skip this route.
 
+### Social media
+
+When a moderator approves an answer, the same transaction adds a post to the `social_outbox` table for each configured network: Mastodon (`MASTODON_INSTANCE`, `MASTODON_ACCESS_TOKEN`) and Bluesky (`BLUESKY_IDENTIFIER`, `BLUESKY_APP_PASSWORD`). A network without these values is skipped. The post names the politician and the question and links to the question page. The background job delivers the posts with the same retries and backoff as email; retries carry a fixed key (the `Idempotency-Key` on Mastodon, the record key on Bluesky) so a post never appears twice. In development and testing, posts are written to the console.
+
 ### Background jobs
 
 `src/hooks.server.ts` starts two cron jobs at the start of the server:
 
 - The politician sync, each day at 04:00.
-- The outbox queue delivery, every 5 minutes.
+- The outbox queue delivery (email and social media posts), every 5 minutes.
 
 Both jobs also run once when the server handles its first request.
 

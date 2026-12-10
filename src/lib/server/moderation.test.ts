@@ -16,7 +16,11 @@ import { DAY_MS } from '$lib/general';
 const testEnv = vi.hoisted(() => ({
 	DIVERSION_EMAIL: '',
 	EMAIL_DOMAIN: 'test.example',
-	ORIGIN: 'https://test.example'
+	ORIGIN: 'https://test.example',
+	MASTODON_INSTANCE: '',
+	MASTODON_ACCESS_TOKEN: '',
+	BLUESKY_IDENTIFIER: '',
+	BLUESKY_APP_PASSWORD: ''
 }));
 
 vi.mock('$env/dynamic/private', () => ({ env: testEnv }));
@@ -37,7 +41,25 @@ beforeEach(async () => {
 
 afterEach(() => {
 	testEnv.DIVERSION_EMAIL = '';
+	testEnv.MASTODON_INSTANCE = '';
+	testEnv.MASTODON_ACCESS_TOKEN = '';
+	testEnv.BLUESKY_IDENTIFIER = '';
+	testEnv.BLUESKY_APP_PASSWORD = '';
 });
+
+async function getSocialPosts(questionId: string) {
+	return db
+		.select()
+		.from(schema.socialOutbox)
+		.where(eq(schema.socialOutbox.questionId, questionId));
+}
+
+function configureSocialNetworks() {
+	testEnv.MASTODON_INSTANCE = 'https://mastodon.test';
+	testEnv.MASTODON_ACCESS_TOKEN = 'token';
+	testEnv.BLUESKY_IDENTIFIER = 'vraaghetze.test';
+	testEnv.BLUESKY_APP_PASSWORD = 'password';
+}
 
 describe('listQuestionQueue', () => {
 	test('lists only verified pending questions, oldest first', async () => {
@@ -195,6 +217,93 @@ describe('moderateAnswer', () => {
 		expect((await getQuestion(question.id)).status).toBe('answered');
 		expect(await getAnswerAudit(answer.id)).toHaveLength(1);
 		expect(await getEnqueuedMails(question.id)).toHaveLength(1);
+	});
+
+	test('queues a post with a link to the answer on Mastodon and Bluesky', async () => {
+		configureSocialNetworks();
+		const { question, politicianUser } = await createQuestionAndUsers({ status: 'approved' });
+		const answer = await createAnswer(question, politicianUser.email);
+		const moderator = await createUser('Mo Moderator');
+
+		await moderation.moderateAnswer({
+			answerId: answer.id,
+			moderatorId: moderator.id,
+			action: 'approved'
+		});
+
+		const posts = await getSocialPosts(question.id);
+		expect(posts.map((post) => post.network).sort()).toEqual(['bluesky', 'mastodon']);
+		for (const post of posts) {
+			expect(post).toMatchObject({
+				answerId: answer.id,
+				status: 'queued',
+				url: `https://test.example/vragen/${question.slug}`
+			});
+			expect(post.text).toContain(politicianUser.name);
+			expect(post.text).toMatch(/\(.+\) heeft een vraag beantwoord/);
+		}
+		// Mastodon gets the link in the text, Bluesky as a link card below the post
+		const byNetwork = Object.fromEntries(posts.map((post) => [post.network, post.text]));
+		expect(byNetwork.mastodon).toContain(`https://test.example/vragen/${question.slug}`);
+		expect(byNetwork.bluesky).not.toContain('https://');
+	});
+
+	test('queues posts only for the configured networks', async () => {
+		testEnv.MASTODON_INSTANCE = 'https://mastodon.test';
+		testEnv.MASTODON_ACCESS_TOKEN = 'token';
+		const { question, politicianUser } = await createQuestionAndUsers({ status: 'approved' });
+		const answer = await createAnswer(question, politicianUser.email);
+		const moderator = await createUser('Mo Moderator');
+
+		await moderation.moderateAnswer({
+			answerId: answer.id,
+			moderatorId: moderator.id,
+			action: 'approved'
+		});
+
+		expect((await getSocialPosts(question.id)).map((post) => post.network)).toEqual(['mastodon']);
+	});
+
+	test('does not post an answer that is not approved', async () => {
+		configureSocialNetworks();
+		const { question, politicianUser } = await createQuestionAndUsers({ status: 'approved' });
+		const rejected = await createAnswer(question, politicianUser.email);
+		const update = await createAnswer(question, politicianUser.email);
+		const moderator = await createUser('Mo Moderator');
+
+		await moderation.moderateAnswer({
+			answerId: rejected.id,
+			moderatorId: moderator.id,
+			action: 'rejected'
+		});
+		await moderation.moderateAnswer({
+			answerId: update.id,
+			moderatorId: moderator.id,
+			action: 'update-asker'
+		});
+
+		expect(await getSocialPosts(question.id)).toHaveLength(0);
+	});
+
+	test('posts once when the same answer is approved twice', async () => {
+		configureSocialNetworks();
+		const { question, politicianUser } = await createQuestionAndUsers({ status: 'approved' });
+		const answer = await createAnswer(question, politicianUser.email);
+		const moderator = await createUser('Mo Moderator');
+
+		await moderation.moderateAnswer({
+			answerId: answer.id,
+			moderatorId: moderator.id,
+			action: 'approved'
+		});
+		await moderation.moderateAnswer({
+			answerId: answer.id,
+			moderatorId: moderator.id,
+			action: 'approved'
+		});
+
+		// one post per network, not two
+		expect(await getSocialPosts(question.id)).toHaveLength(2);
 	});
 
 	test('accepts an informative answer and notifies the asker', async () => {

@@ -8,6 +8,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { Cron } from 'croner';
 import { syncPoliticians } from '$lib/server/sync';
 import { deliverOutbox, sendReminders } from '$lib/server/email/outbox';
+import { deliverSocialOutbox } from '$lib/server/social';
 import { authorizeAdmin, authorizeModerator } from '$lib/server/moderation';
 import type { ENV_TYPE } from '$lib/general';
 
@@ -20,6 +21,7 @@ export const init: ServerInit = () => {
 
 	const deliveryJob = new Cron(`*/${['development', 'staging'].includes(env.ENV) ? '1' : '5'} * * * *`, () => {
 		deliverOutbox().catch((error) => console.error('Outbox delivery failed:', error));
+		deliverSocialOutbox().catch((error) => console.error('Social delivery failed:', error));
 	});
 
 	new Cron('0 19 * * *', { timezone: 'Europe/Amsterdam' }, () =>

@@ -48,6 +48,7 @@ import { getPolitician, bySlug, type PoliticianType } from './politicians';
 import { validateForm } from './utils/forms';
 import { getBasicUserInfoById, type UserType } from './auth';
 import { jsonCodec } from './utils/zod';
+import { enqueueSocialPosts } from './social';
 import type { AnswerStatus, InboxStatus, QuestionStatus } from '$lib/moderation';
 
 const politicianUser = alias(schema.user, 'politicianUser');
@@ -808,11 +809,15 @@ export function moderateAnswer({ answerId, moderatorId, action }: AnswerModerati
 				slug: schema.question.slug,
 				askerName: schema.user.name,
 				askerEmail: schema.user.email,
-				politicianName: politicianUser.name
+				politicianName: politicianUser.name,
+				politicianFraction: sql<
+					string | null
+				>`coalesce(${schema.fraction.abbreviation}, ${schema.fraction.name})`
 			})
 			.from(schema.question)
 			.innerJoin(schema.user, eq(schema.question.userId, schema.user.id))
 			.innerJoin(politicianUser, eq(schema.question.assigneeId, politicianUser.id))
+			.leftJoin(schema.fraction, eq(schema.question.assigneeFractionId, schema.fraction.id))
 			.where(eq(schema.question.id, answer.questionId))
 			.limit(1);
 
@@ -856,6 +861,9 @@ export function moderateAnswer({ answerId, moderatorId, action }: AnswerModerati
 		// notify the asker that their question has been answered, and everyone following it
 		await enqueueAnswerMail(tx, question);
 		await enqueueFollowerMails(tx, question);
+
+		// announce the answer on Mastodon and Bluesky
+		await enqueueSocialPosts(tx, question, answerId);
 
 		return { action };
 	});
