@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { db, schema } from '$lib/server/db';
 import * as page from './+page.server';
-import { createModerationAction, createPolitician, createUser, getQuestionAudit, getQuestionBySlug, makeActionEvent, updateQuestion } from '$lib/test-utils';
+import { createPolitician, createUser, getQuestionAudit, getQuestionBySlug, makeActionEvent, updateQuestion } from '$lib/test-utils';
 import { follow } from '$lib/server/follows';
+import { moderateQuestion } from '$lib/server/moderation';
 
 const testEnv = vi.hoisted(() => ({
 	DIVERSION_EMAIL: '',
@@ -330,10 +331,16 @@ describe('kamerlid_wijzigen action', () => {
 	test('requires a signed-in user', async () => {
 		const moderator = await createUser('Mo Moderator', { role: 'moderator' });
 		const { politicianUser } = await createPolitician();
-		const { politician: proposedPolitician } = await createPolitician();
+		const { politician: proposedPolitician, politicianUser: proposedPoliticianUser } = await createPolitician();
 		const asker = await createUser('Vera Vraagsteller');
 		const question = await insertQuestion(asker.id, politicianUser.id, { status: 'pending' });
-		await createModerationAction('pending-wrong-politician', moderator, question, { meta: {proposedPoliticianSlug: proposedPolitician.slug} });
+		await moderateQuestion({
+			questionId: question.id,
+			moderatorId: moderator.id,
+			action: 'pending-wrong-politician',
+			proposedPolitician: { ...proposedPolitician, ...proposedPoliticianUser },
+			sendMail: false
+		});
 
 		const event = myMakeActionEvent(question.slug, null, { keuze: 'ja' });
 
@@ -347,7 +354,13 @@ describe('kamerlid_wijzigen action', () => {
 		const { politician: proposedPolitician, politicianUser: proposedPoliticianUser } = await createPolitician();
 		const asker = await createUser('Vera Vraagsteller');
 		let question = await insertQuestion(asker.id, politicianUser.id, { status: 'pending' });
-		await createModerationAction('pending-wrong-politician', moderator, question, { meta: {proposedPoliticianSlug: proposedPolitician.slug} });
+		await moderateQuestion({
+			questionId: question.id,
+			moderatorId: moderator.id,
+			action: 'pending-wrong-politician',
+			proposedPolitician: { ...proposedPolitician, ...proposedPoliticianUser },
+			sendMail: false
+		});
 
 		const event = myMakeActionEvent(question.slug, asker, { keuze: 'ja' });
 		const result = await page.actions.kamerlid_wijzigen(event);
@@ -373,11 +386,17 @@ describe('kamerlid_wijzigen action', () => {
 	test('answers someone else than the owner with a 404 without verifying', async () => {
 		const moderator = await createUser('Mo Moderator', { role: 'moderator' });
 		const { politicianUser } = await createPolitician();
-		const { politician: proposedPolitician } = await createPolitician();
+		const { politician: proposedPolitician, politicianUser: proposedPoliticianUser } = await createPolitician();
 		const asker = await createUser('Vera Vraagsteller');
 		const stranger = await createUser('Sjaak Stranger');
 		const question = await insertQuestion(asker.id, politicianUser.id, { status: 'pending' });
-		await createModerationAction('pending-wrong-politician', moderator, question, { meta: {proposedPoliticianSlug: proposedPolitician.slug} });
+		await moderateQuestion({
+			questionId: question.id,
+			moderatorId: moderator.id,
+			action: 'pending-wrong-politician',
+			proposedPolitician: { ...proposedPolitician, ...proposedPoliticianUser },
+			sendMail: false
+		});
 
 		const event = myMakeActionEvent(question.slug, stranger, { keuze: 'ja' });
 
@@ -388,10 +407,16 @@ describe('kamerlid_wijzigen action', () => {
 	test('checks that new politician accepts answers', async () => {
 		const moderator = await createUser('Mo Moderator', { role: 'moderator' });
 		const { politicianUser } = await createPolitician();
-		const { politician: proposedPolitician } = await createPolitician('Jan Jansen', { acceptsQuestions: false });
+		const { politician: proposedPolitician, politicianUser: proposedPoliticianUser } = await createPolitician('Jan Jansen', { acceptsQuestions: false });
 		const asker = await createUser('Vera Vraagsteller');
 		const question = await insertQuestion(asker.id, politicianUser.id, { status: 'pending' });
-		await createModerationAction('pending-wrong-politician', moderator, question, { meta: {proposedPoliticianSlug: proposedPolitician.slug} });
+		await moderateQuestion({
+			questionId: question.id,
+			moderatorId: moderator.id,
+			action: 'pending-wrong-politician',
+			proposedPolitician: { ...proposedPolitician, ...proposedPoliticianUser },
+			sendMail: false
+		});
 
 		const event = myMakeActionEvent(question.slug, asker, { keuze: 'ja' });
 

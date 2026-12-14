@@ -7,10 +7,15 @@ import { env } from '$env/dynamic/private';
 import { timingSafeEqual } from 'node:crypto';
 import { Cron } from 'croner';
 import { syncPoliticians } from '$lib/server/sync';
-import { deliverOutbox, sendReminders } from '$lib/server/email/outbox';
+import {
+	deliverOutbox,
+	sendReminderToAskers,
+	sendReminderToPoliticians
+} from '$lib/server/email/outbox';
 import { deliverSocialOutbox } from '$lib/server/social';
 import { authorizeAdmin, authorizeModerator } from '$lib/server/moderation';
 import type { ENV_TYPE } from '$lib/general';
+import { removeQuestions } from '$lib/server/questions';
 
 export const init: ServerInit = () => {
 	if (building || env.BACKGROUND_JOBS_ENABLED === 'false') return;
@@ -25,7 +30,21 @@ export const init: ServerInit = () => {
 	});
 
 	new Cron('0 19 * * *', { timezone: 'Europe/Amsterdam' }, () =>
-		sendReminders().catch((error) => console.error('Sending reminders failed:', error))
+		sendReminderToPoliticians().catch((error) =>
+			console.error('Sending reminders to politicians failed:', error)
+		)
+	);
+
+	new Cron('30 19 * * *', { timezone: 'Europe/Amsterdam' }, () =>
+		sendReminderToAskers().catch((error) =>
+			console.error('Sending reminders to askers failed:', error)
+		)
+	);
+
+	new Cron('0 20 * * *', { timezone: 'Europe/Amsterdam' }, () =>
+		removeQuestions().catch((error) =>
+			console.error('Removing questions failed:', error)
+		)
 	);
 
 	syncJob.trigger();

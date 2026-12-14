@@ -1,11 +1,8 @@
-import { eq, desc, count, and, inArray, isNotNull } from 'drizzle-orm';
+import { eq, desc, count, and } from 'drizzle-orm';
 import { db, schema } from '$lib/server/db';
 import { MAGIC_LINK_EXPIRY } from './server/auth';
 import * as InloggenPage from '$routes/inloggen/+page.server';
 import * as VraagGegevensPage from '$routes/vragen/stellen/gegevens/+page.server';
-import type { ModerationAction } from './server/db/app.schema';
-import { getStatus } from './server/questions';
-import { actionToStatus } from './server/moderation';
 import { createAnswer, createQuestion } from '$e2e/test-utils';
 
 export async function createUser(
@@ -52,7 +49,8 @@ export async function createPolitician(
 
 export async function createQuestionAndUsers(
 	overrides: Partial<typeof schema.question.$inferInsert> = {},
-	createPolitician: boolean = true
+	createPolitician: boolean = true,
+	moderator?: typeof schema.user.$inferInsert
 ) {
 	const asker = await createUser('Vera Vraagsteller');
 	const politicianUser = await createUser('Jan Jansen');
@@ -80,7 +78,7 @@ export async function createQuestionAndUsers(
 		useOverrides = {...useOverrides, assigneeFractionId: fractionId};
 	}
 
-	const question = await createQuestion(asker, politicianUser, useOverrides);
+	const question = await createQuestion(asker, politicianUser, useOverrides, moderator);
 
 	return { question, asker, politician, politicianUser };
 }
@@ -132,46 +130,6 @@ export async function createVerification(
 			...overrides
 		})
 		.returning();
-
-	return created;
-}
-
-export async function createModerationAction(
-	action: ModerationAction,
-	moderator: { id: string },
-	question: typeof schema.question.$inferInsert,
-	overrides: Partial<typeof schema.moderationAction.$inferInsert> = {}
-) {
-	const useAction = overrides.action ?? action;
-	const [created] = await db
-		.insert(schema.moderationAction)
-		.values({
-			id: crypto.randomUUID(),
-			questionId: question.id,
-			moderatorId: moderator.id,
-			action: useAction,
-			createdAt: new Date(),
-			...overrides
-		})
-		.returning();
-
-	// Mimic partly what is done in moderateQuestion
-	const currentStatus = await getStatus(question.id);
-	const questionStatus = actionToStatus(useAction, currentStatus);
-	await db
-		.update(schema.question)
-		.set(
-			useAction === 'approved'
-				? { status: questionStatus, emailToken: crypto.randomUUID() }
-				: { status: questionStatus }
-		)
-		.where(
-			and(
-				eq(schema.question.id, question.id),
-				inArray(schema.question.status, ['pending', 'pending-wrong-politician']),
-				isNotNull(schema.question.verifiedAt)
-			)
-		);
 
 	return created;
 }

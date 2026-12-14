@@ -3,8 +3,11 @@ import type { ModerationActionDetailsType } from './server/db/app.schema';
 
 export type ENV_TYPE = 'development' | 'production' | 'staging' | 'testing';
 export const DAY_MS = 24 * 60 * 60 * 1000;
-export const SEND_REMINDER_AFTER_DAYS = 14;
-export const SEND_REMINDER_AFTER = SEND_REMINDER_AFTER_DAYS * DAY_MS;
+export const SEND_POLITICIAN_REMINDER_AFTER_DAYS = 14;
+export const SEND_POLITICIAN_REMINDER_AFTER = SEND_POLITICIAN_REMINDER_AFTER_DAYS * DAY_MS;
+export const SEND_ASKER_REMINDER_AFTER_DAYS = 14;
+export const SEND_ASKER_REMINDER_AFTER = SEND_ASKER_REMINDER_AFTER_DAYS * DAY_MS;
+export const REMOVE_QUESTION_AFTER_WEEKS = 6;
 
 export class HTMLModerationActions {
 	public value: ModerationActionDetailsType[];

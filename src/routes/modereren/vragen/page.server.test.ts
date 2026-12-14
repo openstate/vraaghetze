@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { db, schema } from '$lib/server/db';
 import * as page from './+page.server';
 import {
-	createModerationAction,
 	createPolitician,
 	createQuestionAndUsers,
 	createUser,
@@ -13,6 +12,7 @@ import {
 	statusOf
 } from '$lib/test-utils';
 import { getLastModerationActionForQuestion } from '$e2e/test-utils';
+import { moderateQuestion } from '$lib/server/moderation';
 
 const testEnv = vi.hoisted(() => ({
 	DIVERSION_EMAIL: '',
@@ -286,7 +286,13 @@ describe('default action, storing notes', () => {
 		const { question } = await createQuestionAndUsers();
 		const note1 = 'This is my first note for this question.';
 		const note2 = 'This is my second note for this question.';
-		await createModerationAction('note-added', moderator, question, { note: note1 });
+		await moderateQuestion({
+			questionId: question.id,
+			moderatorId: moderator.id,
+			action: 'note-added',
+			note: note1,
+			sendMail: false
+		});
 
 		const event = myMakeActionEvent(moderator, {
 			questionId: question.id,

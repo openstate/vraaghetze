@@ -25,15 +25,15 @@
 	};
 </script>
 
-<div>
+<div class="max-w-full">
 	<div class="mb-5 flex flex-row gap-5">
-		<div class="grow basis-1">
+		<div class="grow basis-1 overflow-auto">
 			<p class="mb-3">Originele tekst</p>
 			<div class="bg-white p-5">
 				<p class="whitespace-pre-wrap">{answer.body}</p>
 			</div>
 		</div>
-		<div class="grow basis-1">
+		<div class="grow basis-1 overflow-auto">
 			<p class="mb-3">Nieuwe tekst</p>
 			<div class="bg-white p-5">
 				<p class="whitespace-pre-wrap">{redactedBody ?? answer.body}</p>

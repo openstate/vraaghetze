@@ -1,16 +1,18 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db, schema } from '$lib/server/db';
-import * as questions from './questions';
 import {
 	createPolitician,
 	createQuestionAndUsers,
 	createUser,
 	getQuestionBySlug
 } from '$lib/test-utils';
-import { createQuestion, timeDiff } from '$e2e/test-utils';
-import { DAY_MS } from '$lib/general';
+import { between, createQuestion, overdueDateAsker, timeDiff } from '$e2e/test-utils';
+import { DAY_MS, REMOVE_QUESTION_AFTER_WEEKS } from '$lib/general';
 import { follow } from './follows';
+import { createQuestionPendingWrongPolitician } from './reminders.test';
+import { claimQuestion, create, disownQuestion, forSlugPage, getQuestion, listForPolitician, pendingConfirmation, questionsToRemove, relatedTo, removeQuestions, similarForFraction, updatePolitician } from './questions';
+import { moderateQuestion } from './moderation';
 
 const testEnv = vi.hoisted(() => ({
 	DIVERSION_EMAIL: '',
@@ -54,7 +56,7 @@ describe('create', () => {
 		const { politician, politicianUser } = await createPolitician();
 		const asker = await createUser('Vera Vraagsteller');
 
-		const result = await questions.create({
+		const result = await create({
 			...questionInput,
 			politicianId: politician.id,
 			currentUserId: asker.id
@@ -75,7 +77,7 @@ describe('create', () => {
 		const { politician } = await createPolitician();
 		const asker = await createUser('Vera Vraagsteller');
 
-		await questions.create({
+		await create({
 			...questionInput,
 			politicianId: politician.id,
 			currentUserId: asker.id
@@ -96,7 +98,7 @@ describe('create', () => {
 	test('holds back the confirmation until an unverified asker claims the question', async () => {
 		const { politician } = await createPolitician();
 
-		await questions.create({
+		await create({
 			...questionInput,
 			politicianId: politician.id,
 			currentUserId: null
@@ -110,7 +112,7 @@ describe('create', () => {
 		const { politician } = await createPolitician('Jan Jansen', { isActive: false });
 		const asker = await createUser('Vera Vraagsteller');
 
-		const result = await questions.create({
+		const result = await create({
 			...questionInput,
 			politicianId: politician.id,
 			currentUserId: asker.id
@@ -124,7 +126,7 @@ describe('create', () => {
 		const { politician } = await createPolitician();
 		const email = `nieuw-${crypto.randomUUID()}@test.example`;
 
-		const result = await questions.create({
+		const result = await create({
 			...questionInput,
 			email,
 			politicianId: politician.id,
@@ -144,7 +146,7 @@ describe('create', () => {
 		const { politician } = await createPolitician();
 		const existing = await createUser('Bestaande Gebruiker');
 
-		const result = await questions.create({
+		const result = await create({
 			...questionInput,
 			email: existing.email,
 			politicianId: politician.id,
@@ -159,7 +161,7 @@ describe('create', () => {
 	test('refuses an email belonging to a politician', async () => {
 		const { politician, politicianUser } = await createPolitician();
 
-		const result = await questions.create({
+		const result = await create({
 			...questionInput,
 			email: politicianUser.email,
 			politicianId: politician.id,
@@ -175,9 +177,9 @@ describe('create', () => {
 		const asker = await createUser('Vera Vraagsteller');
 		const input = { ...questionInput, politicianId: politician.id, currentUserId: asker.id };
 
-		const first = await questions.create(input);
-		const second = await questions.create(input);
-		const third = await questions.create(input);
+		const first = await create(input);
+		const second = await create(input);
+		const third = await create(input);
 
 		expect(first).toEqual({ slug: 'wat-vindt-u-van-de-toeslagen' });
 		expect(second).toEqual({ slug: 'wat-vindt-u-van-de-toeslagen-2' });
@@ -188,7 +190,7 @@ describe('create', () => {
 		const { politician } = await createPolitician();
 		const asker = await createUser('Vera Vraagsteller');
 
-		const result = await questions.create({
+		const result = await create({
 			...questionInput,
 			title: 'Stellen',
 			politicianId: politician.id,
@@ -207,9 +209,9 @@ describe('updating', () => {
 
 		expect(timeDiff(question.referenceDate, start)).toBeLessThan(100);
 
-		await questions.updatePolitician(question.id, politicianUser.id, politician.fractionId)
+		await updatePolitician(question.id, politicianUser.id, politician.fractionId)
 
-		const stored = await questions.getQuestion(question.id);
+		const stored = await getQuestion(question.id);
 		expect(timeDiff(stored.referenceDate, new Date())).toBeLessThan(100);
 	});
 });
@@ -229,7 +231,7 @@ describe('term matching', () => {
 			...inFraction
 		});
 
-		const similar = await questions.similarForFraction('toeslagen', politician.id, 3);
+		const similar = await similarForFraction('toeslagen', politician.id, 3);
 
 		expect(similar.map((row) => row.slug)).toEqual([shared.slug]);
 	});
@@ -243,7 +245,7 @@ describe('term matching', () => {
 			assigneeFractionId: politician.fractionId
 		});
 
-		const similar = await questions.similarForFraction(
+		const similar = await similarForFraction(
 			'Wat is uw plan voor de stikstofcrisis?',
 			politician.id,
 			3
@@ -268,7 +270,7 @@ describe('term matching', () => {
 			...inFraction
 		});
 
-		expect(await questions.similarForFraction('toeslagen', politician.id, 3)).toEqual([]);
+		expect(await similarForFraction('toeslagen', politician.id, 3)).toEqual([]);
 	});
 
 	test('hands back no more questions than asked for', async () => {
@@ -285,7 +287,7 @@ describe('term matching', () => {
 			...inFraction
 		});
 
-		expect(await questions.similarForFraction('toeslagen', politician.id, 1)).toHaveLength(1);
+		expect(await similarForFraction('toeslagen', politician.id, 1)).toHaveLength(1);
 	});
 });
 
@@ -303,7 +305,7 @@ describe('relatedTo', () => {
 			body: 'Wat is uw standpunt?'
 		});
 
-		const related = await questions.relatedTo(source.slug, 3);
+		const related = await relatedTo(source.slug, 3);
 
 		expect(related.map((row) => row.slug)).toEqual([sharesBody.slug]);
 	});
@@ -324,7 +326,7 @@ describe('similarForFraction', () => {
 			assigneeFractionId: other.politician.fractionId
 		});
 
-		const similar = await questions.similarForFraction('toeslagen', own.politician.id, 3);
+		const similar = await similarForFraction('toeslagen', own.politician.id, 3);
 
 		expect(similar.map((row) => row.slug)).toEqual([ours.slug]);
 	});
@@ -339,8 +341,8 @@ describe('similarForFraction', () => {
 			assigneeFractionId: politician.fractionId
 		});
 
-		expect(await questions.similarForFraction('toeslagen', politician.id, 3)).toEqual([]);
-		expect(await questions.similarForFraction('toeslagen', crypto.randomUUID(), 3)).toEqual([]);
+		expect(await similarForFraction('toeslagen', politician.id, 3)).toEqual([]);
+		expect(await similarForFraction('toeslagen', crypto.randomUUID(), 3)).toEqual([]);
 	});
 
 	test('looks nothing up until the text holds a word', async () => {
@@ -350,7 +352,7 @@ describe('similarForFraction', () => {
 			assigneeFractionId: politician.fractionId
 		});
 
-		expect(await questions.similarForFraction('  ?  ', politician.id, 3)).toEqual([]);
+		expect(await similarForFraction('  ?  ', politician.id, 3)).toEqual([]);
 	});
 });
 
@@ -361,7 +363,7 @@ describe('visibility', () => {
 		const approved = await insertQuestion(asker, politicianUser);
 		await insertQuestion(asker, politicianUser, { status: 'pending' });
 
-		const list = await questions.listForPolitician(politician.slug, 10, null);
+		const list = await listForPolitician(politician.slug, 10, null);
 
 		expect(list.map((row) => row.slug)).toEqual([approved.slug]);
 	});
@@ -371,18 +373,18 @@ describe('visibility', () => {
 		const asker = await createUser('Vera Vraagsteller');
 		const pending = await insertQuestion(asker, politicianUser, { status: 'pending' });
 
-		expect(await questions.forSlugPage(pending.slug, null)).toMatchObject({
+		expect(await forSlugPage(pending.slug, null)).toMatchObject({
 			question: null,
 			answer: null,
 			informativeAnswers: []
 		});
-		expect(await questions.forSlugPage('bestaat-niet', null)).toMatchObject({
+		expect(await forSlugPage('bestaat-niet', null)).toMatchObject({
 			question: null,
 			answer: null,
 			informativeAnswers: []
 		});
 
-		const ownerResult = await questions.forSlugPage(pending.slug, asker.id);
+		const ownerResult = await forSlugPage(pending.slug, asker.id);
 		expect(ownerResult?.question).toMatchObject({ title: pending.title, status: 'pending' });
 	});
 
@@ -399,10 +401,10 @@ describe('visibility', () => {
 			status: 'pending'
 		});
 
-		const publicResult = await questions.forSlugPage(question.slug, null);
-		const userResult = await questions.forSlugPage(question.slug, user.id);
-		const askerResult = await questions.forSlugPage(question.slug, asker.id);
-		const authorResult = await questions.forSlugPage(question.slug, politicianUser.id);
+		const publicResult = await forSlugPage(question.slug, null);
+		const userResult = await forSlugPage(question.slug, user.id);
+		const askerResult = await forSlugPage(question.slug, asker.id);
+		const authorResult = await forSlugPage(question.slug, politicianUser.id);
 
 		expect(publicResult?.answer).toBeNull();
 		expect(userResult?.answer).toBeNull();
@@ -423,10 +425,10 @@ describe('visibility', () => {
 			status: 'update-asker'
 		});
 
-		const publicResult = await questions.forSlugPage(question.slug, null);
-		const userResult = await questions.forSlugPage(question.slug, user.id);
-		const askerResult = await questions.forSlugPage(question.slug, asker.id);
-		const authorResult = await questions.forSlugPage(question.slug, politicianUser.id);
+		const publicResult = await forSlugPage(question.slug, null);
+		const userResult = await forSlugPage(question.slug, user.id);
+		const askerResult = await forSlugPage(question.slug, asker.id);
+		const authorResult = await forSlugPage(question.slug, politicianUser.id);
 
 		expect(publicResult?.informativeAnswers).toStrictEqual([]);
 		expect(userResult?.informativeAnswers).toStrictEqual([]);
@@ -446,9 +448,9 @@ describe('question ownership', () => {
 		const unverified = await insertQuestion(asker, politicianUser, { verifiedAt: null });
 		const verified = await insertQuestion(asker, politicianUser);
 
-		expect(await questions.pendingConfirmation(unverified.slug, asker.id)).toBe(true);
-		expect(await questions.pendingConfirmation(verified.slug, asker.id)).toBe(false);
-		expect(await questions.pendingConfirmation(unverified.slug, politicianUser.id)).toBeNull();
+		expect(await pendingConfirmation(unverified.slug, asker.id)).toBe(true);
+		expect(await pendingConfirmation(verified.slug, asker.id)).toBe(false);
+		expect(await pendingConfirmation(unverified.slug, politicianUser.id)).toBeNull();
 	});
 
 	test('claimQuestion verifies only the owner’s unverified question', async () => {
@@ -456,10 +458,10 @@ describe('question ownership', () => {
 		const asker = await createUser('Vera Vraagsteller');
 		const question = await insertQuestion(asker, politicianUser, { verifiedAt: null });
 
-		await questions.claimQuestion(question.slug, politicianUser.id);
+		await claimQuestion(question.slug, politicianUser.id);
 		expect((await getQuestionBySlug(question.slug)).verifiedAt).toBeNull();
 
-		await questions.claimQuestion(question.slug, asker.id);
+		await claimQuestion(question.slug, asker.id);
 		expect((await getQuestionBySlug(question.slug)).verifiedAt).not.toBeNull();
 	});
 
@@ -468,8 +470,8 @@ describe('question ownership', () => {
 		const asker = await createUser('Vera Vraagsteller');
 		const question = await insertQuestion(asker, politicianUser, { verifiedAt: null });
 
-		await questions.claimQuestion(question.slug, asker.id);
-		await questions.claimQuestion(question.slug, asker.id);
+		await claimQuestion(question.slug, asker.id);
+		await claimQuestion(question.slug, asker.id);
 
 		const mails = await getMails(question.id);
 		expect(mails).toHaveLength(1);
@@ -487,11 +489,11 @@ describe('question ownership', () => {
 		const unverified = await insertQuestion(asker, politicianUser, { verifiedAt: null });
 		const verified = await insertQuestion(asker, politicianUser);
 
-		await questions.disownQuestion(unverified.slug, politicianUser.id);
+		await disownQuestion(unverified.slug, politicianUser.id);
 		expect(await getQuestionBySlug(unverified.slug)).toBeDefined();
 
-		await questions.disownQuestion(unverified.slug, asker.id);
-		await questions.disownQuestion(verified.slug, asker.id);
+		await disownQuestion(unverified.slug, asker.id);
+		await disownQuestion(verified.slug, asker.id);
 		expect(await getQuestionBySlug(unverified.slug)).toBeUndefined();
 		expect(await getQuestionBySlug(verified.slug)).toBeDefined();
 	});
@@ -506,22 +508,137 @@ describe('listForPolitician', async () => {
 		const approved2 = await insertQuestion(askerA, politicianUser);
 		await follow(approved1.slug, askerB.id);
 
-		const anonymous = await questions.listForPolitician(politician.slug, 10, null);
+		const anonymous = await listForPolitician(politician.slug, 10, null);
 		expect(anonymous).toMatchObject([
 			{slug: approved2.slug, isAsker: false, followers: null},
 			{slug: approved1.slug, isAsker: false, followers: { followers: 1, isFollowing: false }}
 		]);
 
-		const owner = await questions.listForPolitician(politician.slug, 10, askerA.id);
+		const owner = await listForPolitician(politician.slug, 10, askerA.id);
 		expect(owner).toMatchObject([
 			{slug: approved2.slug, isAsker: true, followers: null},
 			{slug: approved1.slug, isAsker: true, followers: { followers: 1, isFollowing: false }}
 		]);
 
-		const otherUser = await questions.listForPolitician(politician.slug, 10, askerB.id);
+		const otherUser = await listForPolitician(politician.slug, 10, askerB.id);
 		expect(otherUser).toMatchObject([
 			{slug: approved2.slug, isAsker: false, followers: null},
 			{slug: approved1.slug, isAsker: false, followers: { followers: 1, isFollowing: true }}
 		]);
+	});
+});
+
+describe('removing questions', () => {
+	const days = REMOVE_QUESTION_AFTER_WEEKS * 7;
+
+	function ancientDate() {
+		const ms = between((days + 4) * DAY_MS, (days + 2) * DAY_MS);
+		return new Date(new Date().getTime() - ms);
+	}
+
+	function nonAncientDate() {
+		const ms = between((days - 4) * DAY_MS, (days - 2) * DAY_MS);
+		return new Date(new Date().getTime() - ms);
+	}
+
+	const reminderDate = () => {
+		return new Date(Date.now() - REMOVE_QUESTION_AFTER_WEEKS * 7 * DAY_MS);
+	}
+
+	test('returns pending questions for which a reminder was sent long ago', async () => {
+		const overdueDate = overdueDateAsker();
+
+		const question1 = await createQuestionPendingWrongPolitician({
+			askerRemindedAt: ancientDate(),
+			createdAtQuestion: overdueDate,
+			createdAtAction: overdueDate
+		});
+		await createQuestionPendingWrongPolitician({
+			askerRemindedAt: nonAncientDate(),
+			createdAtQuestion: overdueDate,
+			createdAtAction: overdueDate
+		});
+		const question3 = await createQuestionPendingWrongPolitician({
+			askerRemindedAt: ancientDate(),
+			createdAtQuestion: overdueDate,
+			createdAtAction: overdueDate
+		});
+
+		const questions = await questionsToRemove(reminderDate());
+		expect(questions.length).toEqual(2);
+		expect(questions).toMatchObject([{id: question1.id}, {id: question3.id}]);
+	});
+
+	test('does not return approved questions for which a reminder was sent long ago', async () => {
+		const overdueDate = overdueDateAsker();
+
+		const question1 = await createQuestionPendingWrongPolitician({
+			askerRemindedAt: ancientDate(),
+			createdAtQuestion: overdueDate,
+			createdAtAction: overdueDate
+		});
+		await db.update(schema.question).set({ status: 'approved' }).where(eq(schema.question.id, question1.id));
+
+		const question2 = await createQuestionPendingWrongPolitician({
+			askerRemindedAt: ancientDate(),
+			createdAtQuestion: overdueDate,
+			createdAtAction: overdueDate
+		});
+
+		const questions = await questionsToRemove(reminderDate());
+		expect(questions.length).toEqual(1);
+		expect(questions).toMatchObject([{id: question2.id}]);
+	})
+
+	test('removes questions and related rows in tables', async () => {
+		// question, moderationAction, outbox
+		const overdueDate = overdueDateAsker();
+
+		// No reminder sent yet
+		await createQuestionPendingWrongPolitician({
+			createdAtQuestion: overdueDate,
+			createdAtAction: overdueDate
+		});
+		// Reminder sent more than REMOVE_QUESTION_AFTER_WEEKS weeks ago
+		const question2 = await createQuestionPendingWrongPolitician({
+			askerRemindedAt: ancientDate(),
+			createdAtQuestion: overdueDate,
+			createdAtAction: overdueDate
+		});
+		// Reminder sent less than REMOVE_QUESTION_AFTER_WEEKS weeks ago
+		await createQuestionPendingWrongPolitician({
+			askerRemindedAt: nonAncientDate(),
+			createdAtQuestion: overdueDate,
+			createdAtAction: overdueDate
+		});
+		// Reminder sent more than REMOVE_QUESTION_AFTER_WEEKS weeks ago
+		await createQuestionPendingWrongPolitician({
+			askerRemindedAt: ancientDate(),
+			createdAtQuestion: overdueDate,
+			createdAtAction: overdueDate
+		});
+
+		// Create outbox entry; use moderateQuestion to do that
+		const moderator = await createUser('Mo Moderator');
+		const { politician: otherPolitician, politicianUser } = (await createPolitician('Other Politician'));
+		await moderateQuestion({
+			questionId: question2.id,
+			moderatorId: moderator.id,
+			action: 'pending-wrong-politician',
+			proposedPolitician: { ...otherPolitician, name: politicianUser.name }
+		});
+	  // askerRemindedAt is set to null inside moderateQuestion so set it back
+		await db.update(schema.question).set({ askerRemindedAt: ancientDate() }).where(eq(schema.question.id, question2.id));
+
+	  // test number of entries before
+		expect(await db.$count(schema.question)).toEqual(4);
+		expect(await db.$count(schema.moderationAction)).toEqual(5);
+		expect(await db.$count(schema.outbox)).toEqual(1);
+
+		await removeQuestions();
+
+		expect(await db.$count(schema.question)).toEqual(2);
+		expect(await db.$count(schema.moderationAction)).toEqual(2);
+		expect(await db.$count(schema.outbox)).toEqual(0);
 	});
 });

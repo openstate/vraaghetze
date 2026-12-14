@@ -1,5 +1,5 @@
-import { sendReminders } from '../src/lib/server/email/outbox.ts';
+import { sendReminderToPoliticians } from '../src/lib/server/email/outbox.ts';
 
-await sendReminders().catch((error) => console.error('Sending reminders failed:', error));
+await sendReminderToPoliticians().catch((error) => console.error('Sending reminders to politicians failed:', error));
 
 process.exit();

@@ -4,13 +4,11 @@ import * as follows from '$lib/server/follows';
 import * as questions from '$lib/server/questions';
 import * as politicians from '$lib/server/politicians';
 import type { Actions, PageServerLoad } from './$types';
-import {
-	automatedPoliticianChange,
-	getProposedPoliticianModerationAction
-} from '$lib/server/moderation';
+import { automatedPoliticianChange } from '$lib/server/moderation';
 import type { UserType } from '$lib/server/auth';
 import type { schema } from '$lib/server/db';
 import { slugify } from '$lib/server/utils/slug';
+import { getPoliticiansForChange } from '$lib/server/politicians';
 
 const RELATED_QUESTIONS = 3;
 
@@ -38,14 +36,7 @@ const getPoliticianChangeInfo = async ({
 	if (!result.question || result.question.status !== 'pending-wrong-politician') return { user };
 	const question = result.question;
 
-	const currentPolitician = await politicians.bySlug(question.assigneeSlug);
-
-	const moderationAction = await getProposedPoliticianModerationAction(question);
-	if (!moderationAction) return { user, question, currentPolitician };
-
-	const proposedPolitician = await politicians.bySlug(
-		moderationAction.meta?.proposedPoliticianSlug ?? ''
-	);
+	const { currentPolitician, moderationAction, proposedPolitician } = await getPoliticiansForChange(question)
 
 	return { user, question, currentPolitician, moderationAction, proposedPolitician };
 };

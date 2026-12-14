@@ -9,7 +9,8 @@ import MagicLinkLogin from './templates/magic-link-login.svelte';
 import MagicLinkCode from './templates/magic-link-code.svelte';
 import QuestionConfirmation from './templates/question-confirmation.svelte';
 import QuestionPolitician from './templates/question-politician.svelte';
-import QuestionReminder from './templates/question-reminder.svelte';
+import QuestionReminderPolitician from './templates/question-reminder-politician.svelte';
+import QuestionReminderAsker from './templates/question-reminder-asker.svelte';
 import QuestionApproved from './templates/question-approved.svelte';
 import QuestionRejected from './templates/question-rejected.svelte';
 import QuestionProposedPolitician from './templates/question-proposed-politician.svelte';
@@ -25,6 +26,7 @@ import type { ListQuestionType } from '../moderation';
 import { getQuestion } from '../questions';
 import { formatDate } from '$lib/date-time';
 import { countForQuestion } from '../follows';
+import { REMOVE_QUESTION_AFTER_WEEKS } from '$lib/general';
 
 // pre-launch safety: when DIVERSION_EMAIL is set, all politician-facing mail goes to
 // that address and replies from it are accepted as if from the assigned politician
@@ -65,12 +67,7 @@ type MagicLink = {
 	expiresAt: Date;
 };
 
-export function sendMagicLinkMail({
-	recipient,
-	urlOrToken,
-	purpose,
-	expiresAt
-}: MagicLink) {
+export function sendMagicLinkMail({ recipient, urlOrToken, purpose, expiresAt }: MagicLink) {
 	const { subject, body } = magicLinkCopy[purpose](urlOrToken);
 
 	return sendMail({ kind: 'magic-link', recipient, subject, body, expiresAt });
@@ -130,7 +127,13 @@ export async function enqueueApprovalMails(tx: Transaction, question: ModeratedQ
 
 	const politician = await getBasicUserInfoById(question.assigneeId, tx);
 
-	await enqueueQuestionNotificationMail(tx, question, asker.name, politician.name, politician.email);
+	await enqueueQuestionNotificationMail(
+		tx,
+		question,
+		asker.name,
+		politician.name,
+		politician.email
+	);
 
 	const resultAsker = render(QuestionApproved, {
 		props: {
@@ -156,7 +159,8 @@ export async function enqueueQuestionNotificationMail(
 	question: ModeratedQuestion,
 	askerName: string,
 	politicianName: string,
-	politicianEmail: string) {
+	politicianEmail: string
+) {
 	const resultPolitician = render(QuestionPolitician, {
 		props: {
 			askerName: askerName,
@@ -290,19 +294,33 @@ export function enqueueUpdateAskerMail(tx: Transaction, question: AnsweredQuesti
 	});
 }
 
-// enqueues a proposed politician to the asker, no mail to the politician
-export async function enqueueProposedPoliticianMail(
+async function getVarsForProposal(
 	tx: Transaction,
-	question: Pick<typeof schema.question.$inferInsert, 'id' | 'userId' | 'assigneeId' | 'slug' | 'title'>,
-	proposedPolitician: PoliticianType
+	question: Pick<
+		typeof schema.question.$inferInsert,
+		'id' | 'userId' | 'assigneeId' | 'slug' | 'title'
+	>
 ) {
-
 	const asker = await getBasicUserInfoById(question.userId, tx);
 
 	const politician = await getBasicUserInfoById(question.assigneeId, tx);
 
-	const approvalUrl = new URL(`/vragen/${question.slug}`, process.env.ORIGIN);
+	const approvalUrl = new URL(`/vragen/${question.slug}`, env.ORIGIN);
 	approvalUrl.searchParams.set('doel', 'kamerlid_wijzigen');
+
+	return { asker, politician, approvalUrl };
+}
+
+// enqueues a proposed politician to the asker, no mail to the politician
+export async function enqueueProposedPoliticianMail(
+	tx: Transaction,
+	question: Pick<
+		typeof schema.question.$inferInsert,
+		'id' | 'userId' | 'assigneeId' | 'slug' | 'title'
+	>,
+	proposedPolitician: Pick<PoliticianType, 'name'>
+) {
+	const { asker, politician, approvalUrl } = await getVarsForProposal(tx, question);
 
 	const result = render(QuestionProposedPolitician, {
 		props: {
@@ -326,16 +344,13 @@ export async function enqueueProposedPoliticianMail(
 }
 
 // enqueues a reminder to the politician
-export async function enqueueReminderMail(
-	tx: Transaction,
-	question: ListQuestionType
-) {
+export async function enqueuePoliticianReminderMail(tx: Transaction, question: ListQuestionType) {
 	const fullQuestion = await getQuestion(question.id); // emailToken and assigneeId not in question
 	const politician = await getBasicUserInfoById(fullQuestion.assigneeId, tx);
 	if (fullQuestion.remindedAt) return;
 	const { followers } = await countForQuestion(question.id, null);
 
-	const result = render(QuestionReminder, {
+	const result = render(QuestionReminderPolitician, {
 		props: {
 			askerName: question.authorName,
 			politicianName: question.politicianName,
@@ -347,7 +362,7 @@ export async function enqueueReminderMail(
 			followers
 		}
 	});
-	// The question-reminder template contains conditionals which swallow whitespace when rendered as text template.
+	// The question-reminder-politician template contains conditionals which swallow whitespace when rendered as text template.
 	// Therefore this template was converted to a HTML template and here converted to a text template which outputs
 	// whitespace correctly. Use convert for other templates when required.
 	const text = convert(result.body);
@@ -358,6 +373,42 @@ export async function enqueueReminderMail(
 		recipient: resolveMailAddress(politician.email),
 		replyTo: replyToForToken(fullQuestion.emailToken!),
 		subject: `Herinnering: de vraag van ${question.authorName} op VraagHetZe is nog onbeantwoord`,
+		body: stripComments(text),
+		transaction: tx
+	});
+}
+
+// enqueues a reminder to the asker
+export async function enqueueAskerReminderMail(
+	tx: Transaction,
+	question: Pick<
+		typeof schema.question.$inferInsert,
+		'id' | 'userId' | 'assigneeId' | 'slug' | 'title'
+	>,
+	proposedPolitician: Pick<PoliticianType, 'name'>
+) {
+	const { asker, politician, approvalUrl } = await getVarsForProposal(tx, question);
+
+	const result = render(QuestionReminderAsker, {
+		props: {
+			askerName: asker.name,
+			politicianName: politician.name,
+			proposedPoliticianName: proposedPolitician.name,
+			questionTitle: question.title,
+			approvalUrl: approvalUrl.toString(),
+			supportEmail: env.EMAIL_INBOX,
+			weeksUntilRemoval: REMOVE_QUESTION_AFTER_WEEKS
+		}
+	});
+
+	// Convert HTML to plain text
+	const text = convert(result.body);
+
+	return enqueueMail({
+		kind: 'question-reminder-asker',
+		questionId: question.id,
+		recipient: asker.email,
+		subject: `Herinnering: voorgestelde wijziging Kamerlid voor jouw vraag`,
 		body: stripComments(text),
 		transaction: tx
 	});

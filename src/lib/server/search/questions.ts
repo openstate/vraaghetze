@@ -6,8 +6,7 @@ import {
 	isVisibleTo,
 	latestAnswer,
 	nestAnswer,
-	nestFollow,
-	politicianUser
+	nestFollow
 } from '$lib/server/questions';
 import { type QuestionSearchQuery } from '$lib/search';
 import type { Pagination } from '$lib/pagination';
@@ -15,6 +14,7 @@ import { TIME_ZONE } from '$lib/date-time';
 import { activeFractions, matchesTerm } from './index';
 import { question, questionFollow } from '../db/app.schema';
 import { getFollowersInformation } from '../follows';
+import { politicianUser } from '../general';
 
 const columns = [
 	{ column: schema.question.title, weight: 3 },

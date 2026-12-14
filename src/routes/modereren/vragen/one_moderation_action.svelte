@@ -25,7 +25,7 @@
 			naar {moderationAction.meta?.proposedPoliticianSlug}
 		{:else if moderationAction.action === 'politician-changed'}
 			van {moderationAction.meta?.currentSlug} naar {moderationAction.meta?.newSlug}
-		{:else if moderationAction.action === 'answer-redacted'}
+		{:else if moderationAction.action === 'answer-redacted' || moderationAction.action === 'question-redacted'}
 			{redactionInfo(
 				moderationAction.meta?.searchTexts ?? [],
 				moderationAction.meta?.replaceTexts ?? []
