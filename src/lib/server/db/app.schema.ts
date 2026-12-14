@@ -31,7 +31,8 @@ export type ModerationAction =
 	| 'update-asker'
 	| 'politician-changed'
 	| 'note-added'
-	| 'answer-redacted';
+	| 'answer-redacted'
+	| 'question-redacted';
 
 export type MetaType = {
 	// used to denote the politician for action pending-wrong-politician
@@ -39,7 +40,7 @@ export type MetaType = {
 	// used to denote the change of politician for action politician-changed
 	currentSlug?: string;
 	newSlug?: string;
-	// used to denoted text searched for and replace text, and original and redacted body for action answer-redacted
+	// used to denoted text searched for and replace text, and original and redacted body for action answer-redacted and question-redacted
 	searchTexts?: string[];
 	replaceTexts?: string[];
 	original?: string;

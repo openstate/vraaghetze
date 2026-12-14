@@ -1,9 +1,6 @@
 <script lang="ts">
-	import Avatar from '$lib/components/avatar.svelte';
 	import ModerationDialog from '$lib/components/moderation-dialog.svelte';
-	import OneModerationAction from './one_moderation_action.svelte';
 	import { rejectionReasons } from '$lib/moderation.js';
-	import { formatDateLong } from '$lib/date-time';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import Button from '$lib/components/button.svelte';
@@ -13,23 +10,29 @@
 	import SimilarQuestion from './[id]/vergelijkbaar/similar-question.svelte';
 	import type { ListQuestionQueueType } from '$lib/server/moderation';
 	import type { SimilarType } from '$lib/server/questions';
-	import DateTime from '$lib/components/date-time.svelte';
+	import QuestionBody from './question-body.svelte';
+	import type { ActionData as QuestionListActionData } from './$types';
+	import QuestionRedacting from './question-redacting.svelte';
 
-	type Props = {
+	export type BasicQuestionProps = {
 		question: ListQuestionQueueType;
+	}
+
+	type Props = BasicQuestionProps & {
 		moderationActions: ModerationActionDetailsType[];
 		politicians: PoliticiansType[];
 		commissions: CommissionsType[];
+		form: QuestionListActionData;
 	};
 
-	const { question, moderationActions, politicians, commissions }: Props = $props();
+	const { question, moderationActions, politicians, commissions, form }: Props = $props();
 	let note = $state('');
 	const inputClass =
 		'rounded border bg-white border-osf-canvas-200 px-3 py-2 focus:border-osf-violet-500 focus:outline-none';
 
 	let selectedRejections = $state([] as string[]);
-	let saveDisabled: boolean = $derived.by(() => {
-		return note === '';
+	let editingNote: boolean = $derived.by(() => {
+		return note !== '';
 	});
 
 	let changePoliticianState: 'select' | 'confirm' = $state('select');
@@ -44,6 +47,26 @@
 	let isOpenApproved = $state(false);
 
 	let similarQuestions: SimilarType[] = $state([]);
+
+	let redacting = $state(false);
+
+	const redactStart = (event: Event) => {
+		event.preventDefault();
+		redacting = true;
+	}
+
+	const cancelRedact = (event: Event) => {
+		event.preventDefault();
+		redacting = false;
+	}
+
+	let startSearchTexts = [''];
+	let startReplaceTexts = ['<verwijderd>'];
+	let formRelevant = $derived(form?.questionId == question.id && form?.redactedBody);
+	let redactedBody = $derived(formRelevant ? form?.redactedBody : question.body);
+	let searchTexts = $derived((formRelevant && form?.searchTexts) ? form?.searchTexts : startSearchTexts);
+	let replaceTexts = $derived((formRelevant && form?.replaceTexts) ? form?.replaceTexts : startReplaceTexts);
+	let errorText = $derived(form?.questionId == question.id && form?.error);
 
 	$effect(() => {
 		if (isOpenApproved) {
@@ -62,76 +85,43 @@
 	};
 </script>
 
-<li>
-	<article class="overflow-hidden rounded bg-osf-canvas-100">
-		<div class="p-5">
-			<p class="text-sm text-osf-canvas-600">
-				Vraag van {question.authorName} op {formatDateLong(question.createdAt)}
-			</p>
+<article class="overflow-hidden rounded bg-osf-canvas-100">
+	{#if !redacting || form?.redacted}
+		<QuestionBody {question} {moderationActions} />
+	{/if}
 
-			<p class="mt-3 font-serif text-xl/snug">{question.title}</p>
+	<hr class="mx-5 border-osf-canvas-200" />
 
-			<p class="mt-2 whitespace-pre-wrap text-osf-canvas-500">{question.body}</p>
+	<form method="POST" use:enhance class="grid gap-4 p-5">
+		<input type="hidden" name="questionId" value={question.id} />
+		<input type="hidden" name="rejectionReason" value={selectedRejections} />
 
-			<div class="mt-4 flex items-center gap-3">
-				<a
-					href={resolve('/politici/[slug]', { slug: question.politicianSlug })}
-					class="shrink-0"
-					aria-hidden="true"
-					tabindex="-1"
-				>
-					<Avatar
-						size={40}
-						name={question.politicianName}
-						src={resolve('/politici/[slug]/foto', { slug: question.politicianSlug })}
-					/>
-				</a>
-				<p class="text-sm text-osf-canvas-600">
-					Gesteld aan
-					<a
-						href={resolve('/politici/[slug]', { slug: question.politicianSlug })}
-						class="hover:underline"
-					>
-						{question.politicianName}
-						{#if question.fraction ?? question.fractionName}
-							({question.fraction ?? question.fractionName})
-						{/if}
-					</a>
-				</p>
+		{#if redacting && !form?.redacted}
+			<QuestionRedacting {question} {redactedBody} bind:searchTexts={searchTexts} bind:replaceTexts={replaceTexts} />
+			<input type="hidden" name="searchTexts" value={JSON.stringify(searchTexts)} />
+			<input type="hidden" name="replaceTexts" value={JSON.stringify(replaceTexts)} />
+
+			<div class="flex grow justify-between">
+				<div class="flex grow basis-1 gap-5">
+					<Button type="submit" name="action" value="cancel" variant="secondary" onclick={cancelRedact}>Annuleren</Button>
+					<Button type="submit" name="action" value="preview" variant="secondary">Preview</Button>
+				</div>
+				<div>
+					<Button type="submit" name="action" value="redact" variant="primary">Opslaan</Button>
+				</div>
 			</div>
-
-			{#if moderationActions.length > 0}
-				<hr class="mt-4 border-osf-canvas-200" />
-				<p class="mt-4 text-sm font-medium">Moderatie geschiedenis</p>
-				<table class="history table-auto text-sm">
-					<tbody>
-						{#if question.askerRemindedAt}
-						<tr>
-							<td><DateTime value={question.askerRemindedAt} time={true} /></td>
-							<td colspan="3">Automatisch herinnering voorstel Kamerlid gestuurd</td>
-						</tr>
-						{/if}
-						{#each moderationActions as moderationAction (moderationAction.id)}
-							<OneModerationAction {moderationAction} />
-						{/each}
-					</tbody>
-				</table>
-			{/if}
-		</div>
-
-		<hr class="mx-5 border-osf-canvas-200" />
-
-		<form method="POST" use:enhance class="grid gap-4 p-5">
-			<input type="hidden" name="questionId" value={question.id} />
-			<input type="hidden" name="rejectionReason" value={selectedRejections} />
-
+		{:else}
 			<label class="grid gap-1.5">
 				<span class="text-sm font-medium">Interne notitie (optioneel)</span>
 				<textarea name="note" rows="2" class={inputClass} bind:value={note}></textarea>
 			</label>
 
+			{#if errorText}
+				<p class="mb-4 text-sm text-osf-shocking-pink">{errorText}</p>
+			{/if}
+
 			<div class="flex flex-wrap gap-2">
-				{#if saveDisabled}
+				{#if !editingNote}
 					<ModerationDialog
 						title="Bevestigen"
 						triggerTitle="Keur goed"
@@ -173,10 +163,12 @@
 					name="action"
 					value="note-added"
 					variant="secondary"
-					disabled={saveDisabled}
-					class={saveDisabled ? 'disabled:opacity-40' : ''}>Notitie opslaan</Button
+					disabled={!editingNote}
+					class={editingNote ? '' : 'disabled:opacity-40'}>Notitie opslaan</Button
 				>
-				{#if saveDisabled}
+
+				{#if !editingNote}
+					<Button type="submit" name="action" value="redactStart" variant="secondary" onclick={redactStart}>Redigeren...</Button>
 					<ModerationDialog
 						title="Selecteer ander Kamerlid om voor te stellen aan de vrager"
 						triggerTitle="Kamerlid aanpassen"
@@ -207,6 +199,6 @@
 					</ModerationDialog>
 				{/if}
 			</div>
-		</form>
-	</article>
-</li>
+		{/if}
+	</form>
+</article>
