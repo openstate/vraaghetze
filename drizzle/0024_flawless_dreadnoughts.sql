@@ -1,7 +1,6 @@
 CREATE TABLE "social_outbox" (
 	"id" text PRIMARY KEY NOT NULL,
 	"network" text NOT NULL,
-	"question_id" text NOT NULL,
 	"answer_id" text NOT NULL,
 	"text" text NOT NULL,
 	"url" text NOT NULL,
@@ -16,7 +15,5 @@ CREATE TABLE "social_outbox" (
 	CONSTRAINT "social_outbox_answer_network_unique" UNIQUE("answer_id","network")
 );
 --> statement-breakpoint
-ALTER TABLE "social_outbox" ADD CONSTRAINT "social_outbox_question_id_question_id_fk" FOREIGN KEY ("question_id") REFERENCES "public"."question"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "social_outbox" ADD CONSTRAINT "social_outbox_answer_id_answer_id_fk" FOREIGN KEY ("answer_id") REFERENCES "public"."answer"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "social_outbox_sweep_idx" ON "social_outbox" USING btree ("status","next_attempt_at");--> statement-breakpoint
-CREATE INDEX "social_outbox_question_id_idx" ON "social_outbox" USING btree ("question_id");
+CREATE INDEX "social_outbox_sweep_idx" ON "social_outbox" USING btree ("status","next_attempt_at");

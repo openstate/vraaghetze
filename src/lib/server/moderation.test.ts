@@ -48,10 +48,12 @@ afterEach(() => {
 });
 
 async function getSocialPosts(questionId: string) {
-	return db
-		.select()
+	const rows = await db
+		.select({ post: schema.socialOutbox })
 		.from(schema.socialOutbox)
-		.where(eq(schema.socialOutbox.questionId, questionId));
+		.innerJoin(schema.answer, eq(schema.socialOutbox.answerId, schema.answer.id))
+		.where(eq(schema.answer.questionId, questionId));
+	return rows.map((row) => row.post);
 }
 
 function configureSocialNetworks() {

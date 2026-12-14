@@ -214,9 +214,7 @@ export const socialOutbox = pgTable(
 	{
 		id: text().primaryKey(),
 		network: text().$type<SocialNetwork>().notNull(),
-		questionId: text()
-			.notNull()
-			.references(() => question.id, { onDelete: 'cascade' }),
+		// the question follows from the answer; deleting either removes the post
 		answerId: text()
 			.notNull()
 			.references(() => answer.id, { onDelete: 'cascade' }),
@@ -235,7 +233,6 @@ export const socialOutbox = pgTable(
 	},
 	(table) => [
 		index('social_outbox_sweep_idx').on(table.status, table.nextAttemptAt),
-		index('social_outbox_question_id_idx').on(table.questionId),
 		unique('social_outbox_answer_network_unique').on(table.answerId, table.network)
 	]
 );

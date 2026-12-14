@@ -87,7 +87,6 @@ export async function enqueueSocialPosts(
 	const rows = networks.map((network) => ({
 		id: crypto.randomUUID(),
 		network,
-		questionId: question.id,
 		answerId,
 		text: composePost(question, network, url),
 		url,
