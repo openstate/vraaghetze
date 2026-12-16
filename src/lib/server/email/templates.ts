@@ -102,12 +102,14 @@ export async function sendConfirmationMail(question: VerifiedQuestion) {
 		}
 	});
 
+	const text = convert(result.body);
+
 	return sendMail({
 		kind: 'question-confirmation',
 		questionId: question.id,
 		recipient: asker.email,
 		subject: 'We hebben je vraag op VraagHetZe ontvangen',
-		body: stripComments(result.body)
+		body: stripComments(text)
 	});
 }
 
@@ -135,7 +137,7 @@ export async function enqueueApprovalMails(tx: Transaction, question: ModeratedQ
 		politician.email
 	);
 
-	const resultAsker = render(QuestionApproved, {
+	const result = render(QuestionApproved, {
 		props: {
 			askerName: asker.name,
 			politicianName: politician.name,
@@ -144,12 +146,14 @@ export async function enqueueApprovalMails(tx: Transaction, question: ModeratedQ
 		}
 	});
 
+	const text = convert(result.body);
+
 	await enqueueMail({
 		kind: 'moderation-notification',
 		questionId: question.id,
 		recipient: asker.email,
 		subject: 'Je vraag op VraagHetZe is goedgekeurd',
-		body: stripComments(resultAsker.body),
+		body: stripComments(text),
 		transaction: tx
 	});
 }
@@ -161,7 +165,7 @@ export async function enqueueQuestionNotificationMail(
 	politicianName: string,
 	politicianEmail: string
 ) {
-	const resultPolitician = render(QuestionPolitician, {
+	const result = render(QuestionPolitician, {
 		props: {
 			askerName: askerName,
 			politicianName: politicianName,
@@ -172,13 +176,15 @@ export async function enqueueQuestionNotificationMail(
 		}
 	});
 
+	const text = convert(result.body);
+
 	await enqueueMail({
 		kind: 'question-notification',
 		questionId: question.id,
 		recipient: resolveMailAddress(politicianEmail),
 		replyTo: replyToForToken(question.emailToken!),
 		subject: `Nieuwe vraag via VraagHetZe van ${askerName}`,
-		body: stripComments(resultPolitician.body),
+		body: stripComments(text),
 		transaction: tx
 	});
 }
@@ -204,12 +210,14 @@ export async function enqueueRejectionMail(
 		}
 	});
 
+	const text = convert(result.body);
+
 	return enqueueMail({
 		kind: 'moderation-notification',
 		questionId: question.id,
 		recipient: asker.email,
 		subject: 'Je vraag op VraagHetZe is niet goedgekeurd',
-		body: stripComments(result.body),
+		body: stripComments(text),
 		transaction: tx
 	});
 }
@@ -234,12 +242,14 @@ export function enqueueAnswerMail(tx: Transaction, question: AnsweredQuestion) {
 		}
 	});
 
+	const text = convert(result.body);
+
 	return enqueueMail({
 		kind: 'answer-notification',
 		questionId: question.id,
 		recipient: question.askerEmail,
 		subject: 'Je vraag op VraagHetZe is beantwoord',
-		body: stripComments(result.body),
+		body: stripComments(text),
 		transaction: tx
 	});
 }
@@ -262,12 +272,14 @@ export async function enqueueFollowerMails(tx: Transaction, question: AnsweredQu
 			}
 		});
 
+		const text = convert(result.body);
+	
 		await enqueueMail({
 			kind: 'follow-notification',
 			questionId: question.id,
 			recipient: follower.email,
 			subject: 'Een vraag die je volgt is beantwoord',
-			body: stripComments(result.body),
+			body: stripComments(text),
 			transaction: tx
 		});
 	}

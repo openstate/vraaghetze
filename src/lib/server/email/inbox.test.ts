@@ -23,8 +23,7 @@ async function myCreateQuestionAndUsers(
 			status: 'approved',
 			emailToken: crypto.randomUUID(),
 			...overrides
-		},
-		false
+		}
 	);
 }
 

@@ -13,6 +13,13 @@
 	};
 
 	const { question, moderationActions }: Props = $props();
+
+  const questionHref = $derived.by(() => {
+    if (question.status !== 'pending-wrong-politician') return;
+
+    return resolve('/vragen/[slug]?doel=kamerlid_wijzigen', { slug: question.slug });
+  });
+
 </script>
 
 <div class="p-5">
@@ -20,7 +27,19 @@
     Vraag van {question.authorName} op {formatDateLong(question.createdAt)}
   </p>
 
-  <p class="mt-3 font-serif text-xl/snug">{question.title}</p>
+  <p class="mt-3 font-serif text-xl/snug">
+    {#if questionHref}
+      <a
+        href={questionHref}
+        class='hover:underline'
+      >
+        {question.title}
+      </a>
+
+    {:else}
+      {question.title}
+    {/if}
+  </p>
 
   <p class="mt-2 whitespace-pre-wrap text-osf-canvas-500">{question.body}</p>
 

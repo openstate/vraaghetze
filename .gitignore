@@ -31,5 +31,7 @@ vite.config.ts.timestamp-*
 static/fonts
 
 docs/
+backup.sh
+/backups
 
 *.swp

@@ -13,10 +13,24 @@ export async function createUser(
 
 	const [created] = await db
 		.insert(schema.user)
-		.values({ id, name, email: `${id}@test.example`, emailVerified: true, ...overrides })
+		.values({ id, name, email: `${id}@test.example`, emailVerified: true, role: 'user', ...overrides })
 		.returning();
 
 	return created;
+}
+
+export async function createModerator(
+	name: string,
+	overrides: Partial<typeof schema.user.$inferInsert> = {}
+) {
+	return createUser(name, {...overrides, role: 'moderator'});
+}
+
+export async function createAdmin(
+	name: string,
+	overrides: Partial<typeof schema.user.$inferInsert> = {}
+) {
+	return createUser(name, {...overrides, role: 'admin'});
 }
 
 export async function createPolitician(
@@ -49,34 +63,30 @@ export async function createPolitician(
 
 export async function createQuestionAndUsers(
 	overrides: Partial<typeof schema.question.$inferInsert> = {},
-	createPolitician: boolean = true,
 	moderator?: typeof schema.user.$inferInsert
 ) {
 	const asker = await createUser('Vera Vraagsteller');
 	const politicianUser = await createUser('Jan Jansen');
-	let politician: typeof schema.politician.$inferSelect | undefined = undefined;
 	let useOverrides = {...overrides};
 
-	if (createPolitician) {
-		const fractionId = crypto.randomUUID();
-		await db.insert(schema.fraction).values({
-			id: fractionId,
-			slug: `tf-${fractionId}`,
-			name: 'Testfractie',
-			abbreviation: 'TF'
-		});
+	const fractionId = crypto.randomUUID();
+	await db.insert(schema.fraction).values({
+		id: fractionId,
+		slug: `tf-${fractionId}`,
+		name: 'Testfractie',
+		abbreviation: 'TF'
+	});
 
-		const politicianId = crypto.randomUUID();
-		[politician] = await db.insert(schema.politician).values({
-			id: politicianId,
-			slug: `jan-jansen-${politicianId}`,
-			userId: politicianUser.id,
-			fractionId,
-			fractionRole: 'member'
-		}).returning();
+	const politicianId = crypto.randomUUID();
+	const [politician] = await db.insert(schema.politician).values({
+		id: politicianId,
+		slug: `jan-jansen-${politicianId}`,
+		userId: politicianUser.id,
+		fractionId,
+		fractionRole: 'member'
+	}).returning();
 
-		useOverrides = {...useOverrides, assigneeFractionId: fractionId};
-	}
+	useOverrides = {...useOverrides, assigneeFractionId: fractionId};
 
 	const question = await createQuestion(asker, politicianUser, useOverrides, moderator);
 

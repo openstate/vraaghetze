@@ -26,8 +26,9 @@ export default defineConfig({
 		baseURL,
 		trace: 'retain-on-failure',
 		screenshot: 'only-on-failure',
-		navigationTimeout: 5*1000
+		navigationTimeout: 5_1000
 	},
+	timeout: 5_000,
 	projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
 	webServer: {
 		command:

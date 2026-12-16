@@ -383,6 +383,42 @@ describe('kamerlid_wijzigen action', () => {
 		expect(lastButOneModerationAction.meta).toMatchObject({currentSlug: politician.slug, newSlug: proposedPolitician.slug});
 	});
 
+	test('approves the question when a moderator or admin confirms', async () => {
+		const moderator = await createUser('Mo Moderator', { role: 'moderator' });
+		const acceptingModerator = await createUser('Mo2 Moderator2', { role: 'moderator' });
+		const { politician, politicianUser } = await createPolitician();
+		const { politician: proposedPolitician, politicianUser: proposedPoliticianUser } = await createPolitician();
+		const asker = await createUser('Vera Vraagsteller');
+		let question = await insertQuestion(asker.id, politicianUser.id, { status: 'pending' });
+		await moderateQuestion({
+			questionId: question.id,
+			moderatorId: moderator.id,
+			action: 'pending-wrong-politician',
+			proposedPolitician: { ...proposedPolitician, ...proposedPoliticianUser },
+			sendMail: false
+		});
+
+		const event = myMakeActionEvent(question.slug, acceptingModerator, { keuze: 'ja' });
+		const result = await page.actions.kamerlid_wijzigen(event);
+
+		expect(result).toEqual({ politician_changed: true });
+		question = await getQuestionBySlug(question.slug);
+		expect(question.status).toBe('approved')
+		expect(question.assigneeId).toBe(proposedPoliticianUser.id)
+
+		const lastModerationAction = await getQuestionAudit(question.id);
+		expect(lastModerationAction.action).toBe('approved');
+		expect(lastModerationAction.moderatorId).toBe(moderator.id);
+		expect(lastModerationAction.note).toBe(`Geautomatiseerde notitie: deze vraag werd automatisch goedgekeurd na bevestiging door vrager (via ${acceptingModerator.name}) om Kamerlid aan te passen.`);
+		expect(lastModerationAction.meta).toBeNull();
+
+		const lastButOneModerationAction = await getQuestionAudit(question.id, 1);
+		expect(lastButOneModerationAction.action).toBe('politician-changed');
+		expect(lastButOneModerationAction.moderatorId).toBe(moderator.id);
+		expect(lastButOneModerationAction.note).toBe(`Geautomatiseerde notitie: na bevestiging door vrager (via ${acceptingModerator.name}) Kamerlid aangepast van ${politician.slug} naar ${proposedPolitician.slug}.`);
+		expect(lastButOneModerationAction.meta).toMatchObject({currentSlug: politician.slug, newSlug: proposedPolitician.slug});
+	});
+
 	test('answers someone else than the owner with a 404 without verifying', async () => {
 		const moderator = await createUser('Mo Moderator', { role: 'moderator' });
 		const { politicianUser } = await createPolitician();

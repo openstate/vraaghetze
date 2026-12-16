@@ -10,19 +10,21 @@
   };
 	let { askerName, politicianName, questionTitle, questionBody, questionUrl, replyTo }: Props = $props();
 </script>
-Beste {politicianName},
+<p>Beste {politicianName},</p>
 
-{askerName} stelt u via VraagHetZe de volgende vraag:
+<p>{askerName} stelt u via VraagHetZe de volgende vraag:</p>
 
+<p>
+----------<br>
+Onderwerp: {questionTitle}<br>
+{questionBody}<br>
 ----------
-Onderwerp: {questionTitle}
-{questionBody}
-----------
+</p>
 
-U kunt antwoorden door simpelweg deze e-mail te beantwoorden of door uw antwoord te sturen naar {replyTo}
+<p>U kunt antwoorden door simpelweg deze e-mail te beantwoorden of door uw antwoord te sturen naar {replyTo}</p>
 
-Uw antwoord wordt eerst door onze moderatoren gecontroleerd en verschijnt daarna openbaar bij de vraag op VraagHetZe ({@html questionUrl}).
+<p>Uw antwoord wordt eerst door onze moderatoren gecontroleerd en verschijnt daarna openbaar bij de vraag op VraagHetZe ({@html questionUrl}).</p>
 
-Met vriendelijke groet,
+<p>Met vriendelijke groet,</p>
 
-Het VraagHetZe-team
+<p>Het VraagHetZe-team</p>

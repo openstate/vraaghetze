@@ -9,14 +9,14 @@
   };
 	let { askerName, politicianName, questionTitle, questionUrl, moderationUrl }: Props = $props();
 </script>
-Beste {askerName},
+<p>Beste {askerName},</p>
 
-Bedankt voor je vraag "{questionTitle}" aan {politicianName} op VraagHetZe. Je kunt je vraag alvast teruglezen op VraagHetZe ({@html questionUrl}).
+<p>Bedankt voor je vraag "{questionTitle}" aan {politicianName} op VraagHetZe. Je kunt je vraag alvast teruglezen op VraagHetZe ({@html questionUrl}).</p>
 
-We controleren nu of je vraag voldoet aan onze moderatierichtlijnen ({@html moderationUrl}). Dat doen we bij elke vraag, om het gesprek constructief en op de inhoud te houden. Wij streven ernaar dit zo snel mogelijk te doen, en uiterlijk binnen vijf werkdagen. Zodra je vraag is goedgekeurd, gaat hij naar {politicianName} en wordt hij openbaar gepubliceerd op het platform.
+<p>We controleren nu of je vraag voldoet aan onze moderatierichtlijnen ({@html moderationUrl}). Dat doen we bij elke vraag, om het gesprek constructief en op de inhoud te houden. Wij streven ernaar dit zo snel mogelijk te doen, en uiterlijk binnen vijf werkdagen. Zodra je vraag is goedgekeurd, gaat hij naar {politicianName} en wordt hij openbaar gepubliceerd op het platform.</p>
 
-Je hoort van ons zodra je vraag gecontroleerd is.
+<p>Je hoort van ons zodra je vraag gecontroleerd is.</p>
 
-Met vriendelijke groet,
+<p>Met vriendelijke groet,</p>
 
-Het VraagHetZe-team
+<p>Het VraagHetZe-team</p>

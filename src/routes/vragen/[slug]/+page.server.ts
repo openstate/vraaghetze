@@ -31,8 +31,9 @@ const getPoliticianChangeInfo = async ({
 }: getPoliticianChangeInfoType): Promise<getPoliticianChangeInfoReturnType> => {
 	if (!user) return {};
 	const viewerId = user?.id ?? null;
+	const viewerRole = user?.role ?? null;
 
-	const result = await questions.forSlugPage(slug, viewerId);
+	const result = await questions.forSlugPage(slug, viewerId, viewerRole);
 	if (!result.question || result.question.status !== 'pending-wrong-politician') return { user };
 	const question = result.question;
 
@@ -43,12 +44,13 @@ const getPoliticianChangeInfo = async ({
 
 export const load: PageServerLoad = async ({ params, locals, url }) => {
 	const viewerId = locals.user?.id ?? null;
+	const viewerRole = locals.user?.role ?? null;
 
 	const slug = slugify(params.slug); // Early links sent out were followed by a . ('dot') - this ensure that the question is found
 	let doel = url.searchParams.get('doel');
 	if (doel) doel = doel.replace(/\.$/, ''); // Same as for slug
 
-	const result = await questions.forSlugPage(slug, viewerId);
+	const result = await questions.forSlugPage(slug, viewerId, viewerRole);
 	if (!result.question) {
 		if (locals.user) error(404, 'Vraag niet gevonden');
 		else return redirect(307, `/inloggen?returnTo=${encodeURIComponent(url.toString())}`);
@@ -176,12 +178,15 @@ export const actions = {
 		const accepted = parsed.data.keuze === 'ja';
 
 		if (accepted) {
-			// To moderate this question, we use the moderator that proposed the politician
+			// Note that besides the author, also a moderator or an admin can accept the politician change (e.g. after an e-mail by the asker).
+			// In all cases, we use the moderator that proposed the politician as the moderator for this question.
+			// If a moderator or admin accepts the change, it is mentioned in the moderation note.
 			await automatedPoliticianChange({
 				question,
 				moderationAction,
 				currentPolitician,
-				proposedPolitician
+				proposedPolitician,
+				acceptedBy: question.isAsker ? '' : user.name
 			});
 			return { politician_changed: true };
 		}

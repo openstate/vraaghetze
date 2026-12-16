@@ -50,8 +50,8 @@ function joinSearchTables<Query extends PgSelect>(query: Query, viewerId: string
 
 type SkipFacet = 'status' | 'fraction' | 'politician';
 
-function searchConditions(query: QuestionSearchQuery, viewerId: string | null, skip?: SkipFacet) {
-	const conditions: (SQL | undefined)[] = [isVisibleTo(schema.question, viewerId)];
+function searchConditions(query: QuestionSearchQuery, viewerId: string | null, viewerRole: string | null, skip?: SkipFacet) {
+	const conditions: (SQL | undefined)[] = [isVisibleTo(schema.question, viewerId, viewerRole)];
 
 	if (query.term) conditions.push(matchesQuestion(query.term));
 
@@ -85,7 +85,8 @@ function searchOrderBy(query: QuestionSearchQuery) {
 export function searchQuestions(
 	query: QuestionSearchQuery,
 	{ page, perPage }: Pagination,
-	viewerId: string | null
+	viewerId: string | null,
+	viewerRole: string | null
 ) {
 	return db.transaction(async (tx) => {
 		const rows = await joinSearchTables(
@@ -100,7 +101,7 @@ export function searchQuestions(
 				.$dynamic(), // so joinSearchTables can keep building on this query
 			viewerId
 		)
-			.where(searchConditions(query, viewerId))
+			.where(searchConditions(query, viewerId, viewerRole))
 			.orderBy(...searchOrderBy(query))
 			.limit(perPage)
 			.offset((page - 1) * perPage);
@@ -111,7 +112,7 @@ export function searchQuestions(
 		const [{ total }] = await joinSearchTables(
 			tx.select({ total: count() }).from(schema.question).$dynamic(),
 			viewerId
-		).where(searchConditions(query, viewerId));
+		).where(searchConditions(query, viewerId, viewerRole));
 
 		const [answerCounts] = await joinSearchTables(
 			tx
@@ -124,20 +125,20 @@ export function searchQuestions(
 				.from(schema.question)
 				.$dynamic(),
 			viewerId
-		).where(searchConditions(query, viewerId, 'status'));
+		).where(searchConditions(query, viewerId, viewerRole, 'status'));
 
 		const fractionCounts = await joinSearchTables(
 			tx.select({ slug: schema.fraction.slug, total: count() }).from(schema.question).$dynamic(),
 			viewerId
 		)
-			.where(searchConditions(query, viewerId, 'fraction'))
+			.where(searchConditions(query, viewerId, viewerRole, 'fraction'))
 			.groupBy(schema.fraction.slug);
 
 		const politicianCounts = await joinSearchTables(
 			tx.select({ slug: schema.politician.slug, total: count() }).from(schema.question).$dynamic(),
 			viewerId
 		)
-			.where(searchConditions(query, viewerId, 'politician'))
+			.where(searchConditions(query, viewerId, viewerRole, 'politician'))
 			.groupBy(schema.politician.slug);
 
 		const fractions = await activeFractions(tx);

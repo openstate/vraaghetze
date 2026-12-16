@@ -48,11 +48,12 @@ async function insertAnswer(
 function runSearch(
 	params: string,
 	viewerId: string | null = null,
+	viewerRole: string | null = null,
 	pagination = { page: 1, perPage: QUESTIONS_PER_PAGE }
 ) {
 	const query = parseQuestionSearch(new URL(`https://vraaghetze.nu/vragen${params}`));
 
-	return searchQuestions(query, pagination, viewerId);
+	return searchQuestions(query, pagination, viewerId, viewerRole);
 }
 
 const slugsOf = (rows: { slug: string }[]) => rows.map((row) => row.slug).sort();
@@ -75,8 +76,8 @@ describe('searchQuestions', () => {
 		const pending = await insertQuestion(asker.id, politicianUser.id, { status: 'pending' });
 
 		const anonymous = await runSearch('');
-		const owner = await runSearch('', asker.id);
-		const stranger = await runSearch('', politicianUser.id);
+		const owner = await runSearch('', asker.id, asker.role);
+		const stranger = await runSearch('', politicianUser.id, politicianUser.role);
 
 		expect(slugsOf(anonymous.questions)).toEqual([approved.slug]);
 		expect(slugsOf(owner.questions)).toEqual([approved.slug, pending.slug].sort());
@@ -160,7 +161,7 @@ describe('searchQuestions', () => {
 			createdAt: new Date('2026-05-02T10:00:00Z')
 		});
 
-		const own = await runSearch('', politicianUser.id);
+		const own = await runSearch('', politicianUser.id, politicianUser.role);
 		const anonymous = await runSearch('', null);
 
 		expect(own.questions).toHaveLength(1);
@@ -283,8 +284,8 @@ describe('searchQuestions', () => {
 			});
 		}
 
-		const firstPage = await runSearch('', null, { page: 1, perPage: 2 });
-		const secondPage = await runSearch('', null, { page: 2, perPage: 2 });
+		const firstPage = await runSearch('', null, null, { page: 1, perPage: 2 });
+		const secondPage = await runSearch('', null, null, { page: 2, perPage: 2 });
 
 		expect(firstPage.questions).toHaveLength(2);
 		expect(firstPage.total).toBe(3);
@@ -306,13 +307,13 @@ describe('searchQuestions', () => {
 			{slug: approved1.slug, isAsker: false, followers: { followers: 1, isFollowing: false }}
 		]);
 
-		const owner = await runSearch('', askerA.id);
+		const owner = await runSearch('', askerA.id, askerA.role);
 		expect(owner.questions).toMatchObject([
 			{slug: approved2.slug, isAsker: true, followers: null},
 			{slug: approved1.slug, isAsker: true, followers: { followers: 1, isFollowing: false }}
 		]);
 
-		const otherUser = await runSearch('', askerB.id);
+		const otherUser = await runSearch('', askerB.id, askerB.role);
 		expect(otherUser.questions).toMatchObject([
 			{slug: approved2.slug, isAsker: false, followers: null},
 			{slug: approved1.slug, isAsker: false, followers: { followers: 1, isFollowing: true }}
