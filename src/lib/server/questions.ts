@@ -31,7 +31,7 @@ export const isVisibleTo = (table: typeof schema.question, viewerId: string | nu
 
 	return or(
 		inArray(table.status, ['approved', 'answered']),
-		viewerId && viewerRole ? or(eq(table.userId, viewerId), specialRole ? sql`true` : sql`false`) : undefined
+		viewerId ? or(eq(table.userId, viewerId), specialRole ? sql`true` : sql`false`) : undefined
 	);
 }
 
