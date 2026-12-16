@@ -651,6 +651,7 @@ type AutomatedPoliticianChangeType = {
 	moderationAction: typeof schema.moderationAction.$inferSelect;
 	currentPolitician: PoliticianType;
 	proposedPolitician: PoliticianType;
+	acceptedBy?: string;
 };
 
 // Runs when asker accepts the proposed politician
@@ -658,8 +659,11 @@ export async function automatedPoliticianChange({
 	question,
 	moderationAction,
 	currentPolitician,
-	proposedPolitician
+	proposedPolitician,
+	acceptedBy
 }: AutomatedPoliticianChangeType) {
+	const addText = acceptedBy ? ` (via ${acceptedBy})` : '';
+
 	await db.transaction(async (tx) => {
 		await updatePolitician(
 			question.id,
@@ -668,11 +672,12 @@ export async function automatedPoliticianChange({
 			tx
 		);
 
+
 		await moderateQuestion({
 			questionId: question.id,
 			moderatorId: moderationAction.moderatorId,
 			action: 'politician-changed',
-			note: `Geautomatiseerde notitie: na bevestiging door vrager Kamerlid aangepast van ${currentPolitician.slug} naar ${proposedPolitician.slug}.`,
+			note: `Geautomatiseerde notitie: na bevestiging door vrager${addText} Kamerlid aangepast van ${currentPolitician.slug} naar ${proposedPolitician.slug}.`,
 			meta: { currentSlug: currentPolitician.slug, newSlug: proposedPolitician.slug },
 			tx
 		});
@@ -681,7 +686,7 @@ export async function automatedPoliticianChange({
 			questionId: question.id,
 			moderatorId: moderationAction.moderatorId,
 			action: 'approved',
-			note: `Geautomatiseerde notitie: deze vraag werd automatisch goedgekeurd na bevestiging door vrager om Kamerlid aan te passen.`,
+			note: `Geautomatiseerde notitie: deze vraag werd automatisch goedgekeurd na bevestiging door vrager${addText} om Kamerlid aan te passen.`,
 			createdAtOffset: true,
 			tx
 		});

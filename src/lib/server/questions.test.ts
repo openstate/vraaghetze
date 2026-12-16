@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db, schema } from '$lib/server/db';
 import {
+	createAdmin,
+	createModerator,
 	createPolitician,
 	createQuestionAndUsers,
 	createUser,
@@ -373,19 +375,27 @@ describe('visibility', () => {
 		const asker = await createUser('Vera Vraagsteller');
 		const pending = await insertQuestion(asker, politicianUser, { status: 'pending' });
 
-		expect(await forSlugPage(pending.slug, null)).toMatchObject({
+		expect(await forSlugPage(pending.slug, null, null)).toMatchObject({
 			question: null,
 			answer: null,
 			informativeAnswers: []
 		});
-		expect(await forSlugPage('bestaat-niet', null)).toMatchObject({
+		expect(await forSlugPage('bestaat-niet', null, null)).toMatchObject({
 			question: null,
 			answer: null,
 			informativeAnswers: []
 		});
 
-		const ownerResult = await forSlugPage(pending.slug, asker.id);
+		const ownerResult = await forSlugPage(pending.slug, asker.id, asker.role);
 		expect(ownerResult?.question).toMatchObject({ title: pending.title, status: 'pending' });
+
+		const moderator = await createModerator('Mo Moderator');
+		const moderatorResult = await forSlugPage(pending.slug, moderator.id, moderator.role);
+		expect(moderatorResult?.question).toMatchObject({ title: pending.title, status: 'pending' });
+
+		const admin = await createAdmin('Ad Admin');
+		const adminResult = await forSlugPage(pending.slug, admin.id, admin.role);
+		expect(adminResult?.question).toMatchObject({ title: pending.title, status: 'pending' });
 	});
 
 	test('bySlug hides a pending answer from everyone but its author', async () => {
@@ -401,10 +411,10 @@ describe('visibility', () => {
 			status: 'pending'
 		});
 
-		const publicResult = await forSlugPage(question.slug, null);
-		const userResult = await forSlugPage(question.slug, user.id);
-		const askerResult = await forSlugPage(question.slug, asker.id);
-		const authorResult = await forSlugPage(question.slug, politicianUser.id);
+		const publicResult = await forSlugPage(question.slug, null, null);
+		const userResult = await forSlugPage(question.slug, user.id, user.role);
+		const askerResult = await forSlugPage(question.slug, asker.id, asker.role);
+		const authorResult = await forSlugPage(question.slug, politicianUser.id, politicianUser.role);
 
 		expect(publicResult?.answer).toBeNull();
 		expect(userResult?.answer).toBeNull();
@@ -425,10 +435,10 @@ describe('visibility', () => {
 			status: 'update-asker'
 		});
 
-		const publicResult = await forSlugPage(question.slug, null);
-		const userResult = await forSlugPage(question.slug, user.id);
-		const askerResult = await forSlugPage(question.slug, asker.id);
-		const authorResult = await forSlugPage(question.slug, politicianUser.id);
+		const publicResult = await forSlugPage(question.slug, null, null);
+		const userResult = await forSlugPage(question.slug, user.id, user.role);
+		const askerResult = await forSlugPage(question.slug, asker.id, asker.role);
+		const authorResult = await forSlugPage(question.slug, politicianUser.id, politicianUser.role);
 
 		expect(publicResult?.informativeAnswers).toStrictEqual([]);
 		expect(userResult?.informativeAnswers).toStrictEqual([]);

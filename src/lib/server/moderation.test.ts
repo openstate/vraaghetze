@@ -424,7 +424,6 @@ describe('moderateQuestion', () => {
 				createdAt: overdueDate,
 				askerRemindedAt: overdueDate
 			},
-			false,
 			moderator
 		);
 		expect(question.askerRemindedAt).not.toBeNull();

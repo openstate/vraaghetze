@@ -1,6 +1,6 @@
 import { db, schema } from '$lib/server/db';
 import { readFileSync, writeFileSync } from 'fs';
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import type { Page } from '@playwright/test';
 import {
 	dedupKey,
@@ -12,6 +12,7 @@ import {
 import type { InboxStatus } from '$lib/moderation';
 import { randomUUID } from 'crypto';
 import { DAY_MS, SEND_ASKER_REMINDER_AFTER_DAYS } from '$lib/general';
+import type { PoliticianType } from '$lib/server/politicians';
 
 export const unitTestBeforeEach = async () => {
 	await db.delete(schema.moderationAction);
@@ -34,6 +35,7 @@ export async function createQuestion(
 ) {
 	const id = crypto.randomUUID();
 	const emailToken = overrides.status === 'approved' ? randomUUID() : null;
+	const fractionId = await getAssigneeFractionIdForPoliticianUser(politicianUser.id);
 
 	const [question] = await db
 		.insert(schema.question)
@@ -41,6 +43,7 @@ export async function createQuestion(
 			id,
 			userId: asker.id,
 			assigneeId: politicianUser.id,
+			assigneeFractionId: fractionId,
 			title: 'Wat vindt u van de toeslagen?',
 			body: 'Graag een toelichting.',
 			slug: `testvraag-${id}`,
@@ -94,6 +97,44 @@ export async function createAnswer(
 	await createInboxRow(mail, 'processed', answer.id);
 
 	return answer;
+}
+
+export async function proposeOtherPolitician(
+	questionId: string,
+	moderatorId: string,
+	proposedPolitician: Pick<PoliticianType, 'name' | 'slug'>
+) {
+	await db
+		.update(schema.question)
+		.set({
+			status: 'pending-wrong-politician',
+			askerRemindedAt: null
+		})
+		.where(
+			and(
+				eq(schema.question.id, questionId)
+			)
+		)
+		.returning({
+			id: schema.question.id,
+			title: schema.question.title,
+			body: schema.question.body,
+			slug: schema.question.slug,
+			userId: schema.question.userId,
+			assigneeId: schema.question.assigneeId,
+			emailToken: schema.question.emailToken
+		});
+
+	const meta = { proposedPoliticianSlug: proposedPolitician.slug };
+
+	await db.insert(schema.moderationAction).values({
+		id: crypto.randomUUID(),
+		moderatorId,
+		questionId,
+		action: 'pending-wrong-politician',
+		meta,
+		createdAt: new Date()
+	}).returning();
 }
 
 export async function follow(questionId: string, userId: string) {
@@ -177,6 +218,17 @@ export async function getLastModerationActionForAnswer(answerId: string) {
 		.limit(1);
 
 	return moderationAction;
+}
+
+export async function getAssigneeFractionIdForPoliticianUser(userId: string) {
+	const [fraction] = await db
+		.select({ id: schema.fraction.id })
+		.from(schema.fraction)
+		.innerJoin(schema.politician, eq(schema.politician.fractionId, schema.fraction.id))
+		.where(eq(schema.politician.userId, userId))
+		.limit(1);
+
+		return fraction.id;
 }
 
 export async function getInboxEmail(sender: string) {

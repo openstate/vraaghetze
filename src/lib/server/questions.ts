@@ -25,12 +25,15 @@ import { newerAnswer, politicianUser } from './general';
 import { DAY_MS, REMOVE_QUESTION_AFTER_WEEKS } from '$lib/general';
 import { formatDateTime } from '$lib/date-time';
 
-// approved rows for everyone, a signed-in user also sees their own regardless of status
-export const isVisibleTo = (table: typeof schema.question, viewerId: string | null) =>
-	or(
+// approved rows for everyone, a signed-in user also sees their own regardless of status (also viewable by moderator/admin)
+export const isVisibleTo = (table: typeof schema.question, viewerId: string | null, viewerRole: string | null) => {
+	const specialRole = ['moderator', 'admin'].includes(viewerRole || '');
+
+	return or(
 		inArray(table.status, ['approved', 'answered']),
-		viewerId ? eq(table.userId, viewerId) : undefined
+		viewerId && viewerRole ? or(eq(table.userId, viewerId), specialRole ? sql`true` : sql`false`) : undefined
 	);
+}
 
 export const answerIsVisibleTo = (
 	table: typeof schema.answer | typeof newerAnswer,
@@ -405,7 +408,7 @@ export type AnswerType = {
 	fractionName: string | null;
 };
 
-export async function forSlugPage(slug: string, viewerId: string | null) {
+export async function forSlugPage(slug: string, viewerId: string | null, viewerRole: string | null) {
 	const [question]: QuestionType[] = await db
 		.select({
 			id: schema.question.id,
@@ -427,7 +430,7 @@ export async function forSlugPage(slug: string, viewerId: string | null) {
 		.innerJoin(politicianUser, eq(schema.question.assigneeId, politicianUser.id))
 		.innerJoin(schema.politician, eq(schema.question.assigneeId, schema.politician.userId))
 		.leftJoin(schema.fraction, eq(schema.question.assigneeFractionId, schema.fraction.id))
-		.where(and(eq(schema.question.slug, slug), isVisibleTo(schema.question, viewerId)))
+		.where(and(eq(schema.question.slug, slug), isVisibleTo(schema.question, viewerId, viewerRole)))
 		.limit(1);
 
 	// the question doesn't exist or the viewer can't see it, which is indistinguishable on purpose
