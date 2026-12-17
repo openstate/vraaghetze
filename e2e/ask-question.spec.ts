@@ -39,6 +39,7 @@ test('a signed-in user can submit a question for moderation', async ({ context, 
 });
 
 test('a new user can submit a question by registering', async ({ page }) => {
+	test.setTimeout(8_000); // Due to Captcha
 	const title = 'Wat doet u tegen de wooncrisis?';
 	const body = 'In mijn gemeente staan mensen jaren op de wachtlijst voor een sociale huurwoning.';
 	const name = 'Joris de Vries';
