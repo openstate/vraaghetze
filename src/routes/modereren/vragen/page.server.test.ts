@@ -46,7 +46,11 @@ vi.mock(import('$lib/server/auth'), async (importOriginal) => {
 type LoadData = Exclude<Awaited<ReturnType<typeof page.load>>, void>;
 
 function makeLoadEvent(user: typeof schema.user.$inferSelect | null) {
-	return { locals: { user: user ?? undefined } } as unknown as Parameters<typeof page.load>[0];
+	const parentData = { query: { questionsStatusSelect: '' } };
+	return {
+		locals: { user: user ?? undefined },
+		parent: async () => { return parentData }
+	} as unknown as Parameters<typeof page.load>[0];
 }
 
 function myMakeActionEvent(

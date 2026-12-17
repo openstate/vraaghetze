@@ -8,13 +8,13 @@
   };
 	let { askerName, politicianName, questionTitle, questionUrl }: Props = $props();
 </script>
-Beste {askerName},
+<p>Beste {askerName},</p>
 
-Je vraag "{questionTitle}" heeft een voorlopig antwoord van {politicianName}.
+<p>Je vraag "{questionTitle}" heeft een voorlopig antwoord van {politicianName}.</p>
 
-Je kunt het antwoord lezen op {@html questionUrl} Dit is nog niet het definitieve
-antwoord en is alleen door jou in te zien.
+<p>Je kunt het antwoord lezen op {@html questionUrl} Dit is nog niet het definitieve
+antwoord en is alleen door jou in te zien.</p>
 
-Met vriendelijke groet,
+<p>Met vriendelijke groet,</p>
 
-Het VraagHetZe-team
+<p>Het VraagHetZe-team</p>

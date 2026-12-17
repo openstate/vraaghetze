@@ -6,7 +6,6 @@
 
 	type Pill = { label: string; tone: Tone };
 
-
 	export const questionStatusPills: Record<questionStatusPillsType, Pill> = {
 		unverified: { label: 'Ongeverifieerd', tone: 'neutral' },
 		pending: { label: 'In afwachting', tone: 'neutral' },

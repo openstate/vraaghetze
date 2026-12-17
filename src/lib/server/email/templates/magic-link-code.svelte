@@ -5,12 +5,12 @@
   };
 	let { code }: Props = $props();
 </script>
-Beste gebruiker,
+<p>Beste gebruiker,</p>
 
-Hierbij de code om in te loggen: {@html code}
+<p>Hierbij de code om in te loggen: {@html code}</p>
 
-Als je geen inlogcode hebt aangevraagd kun je deze e-mail negeren.
+<p>Als je geen inlogcode hebt aangevraagd kun je deze e-mail negeren.</p>
 
-Met vriendelijke groet,
+<p>Met vriendelijke groet,</p>
 
-Het VraagHetZe-team
+<p>Het VraagHetZe-team</p>

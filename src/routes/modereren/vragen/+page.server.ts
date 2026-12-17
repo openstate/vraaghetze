@@ -4,8 +4,10 @@ import * as moderation from '$lib/server/moderation';
 import type { Actions, PageServerLoad } from './$types';
 import * as politicians from '$lib/server/politicians';
 
-export const load: PageServerLoad = async () => {
-	const queue = await moderation.listQuestionQueue();
+export const load: PageServerLoad = async ({ parent }) => {
+	const parentData = await parent();
+	const questionsStatusSelect = parentData.query.questionsStatusSelect;
+	const queue = await moderation.listQuestionQueue(questionsStatusSelect);
 	const politiciansAndCommissions = await politicians.listActiveWithCommissions();
 	return { ...politiciansAndCommissions, queue };
 };

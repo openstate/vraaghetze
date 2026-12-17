@@ -47,7 +47,7 @@ import { validateForm } from './utils/forms';
 import { getBasicUserInfoById, type UserType } from './auth';
 import { jsonCodec } from './utils/zod';
 import { enqueueSocialPosts } from './social';
-import type { AnswerStatus, InboxStatus, QuestionStatus } from '$lib/moderation';
+import type { AnswerStatus, InboxStatus, PendingQuestionStatus, QuestionStatus } from '$lib/moderation';
 import { newerAnswer, moderatorUser, politicianUser } from './general';
 import { rejectionKeys, type rejectionKeyType } from '$lib/moderation';
 
@@ -98,7 +98,9 @@ export type ListQuestionQueueType = {
 
 // only verified questions enter the queue; unverified ones get their own list with a
 // manual-verify action in a later phase
-export async function listQuestionQueue() {
+export async function listQuestionQueue(
+	statusSelect?: PendingQuestionStatus | null | ''
+) {
 	const rows = await db
 		.select({
 			question: {
@@ -129,7 +131,7 @@ export async function listQuestionQueue() {
 		.leftJoin(moderatorUser, eq(schema.moderationAction.moderatorId, moderatorUser.id))
 		.where(
 			and(
-				inArray(schema.question.status, ['pending', 'pending-wrong-politician']),
+				inArray(schema.question.status, statusSelect ? [statusSelect] : ['pending', 'pending-wrong-politician']),
 				isNotNull(schema.question.verifiedAt)
 			)
 		)

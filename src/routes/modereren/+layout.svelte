@@ -4,7 +4,7 @@
 	import { page } from '$app/state';
 	import { Tabs } from 'bits-ui';
 	import Page from '$lib/components/page.svelte';
-	import { inboxStatusTitles } from '$lib/moderation';
+	import { inboxStatusTitles, type questionStatusPillsType } from '$lib/moderation';
 	import { SearchForm } from '$lib/search-form.svelte';
 	import { questionStatusPills } from '$lib/components/status-pill.svelte';
 
@@ -28,7 +28,16 @@
 		{ value: 'outbox', label: 'Outbox', href: resolve('/modereren/outbox') }
 	]);
 
-	type archiveOptionType = keyof typeof questionStatusPills | '';
+	type questionsOptionType = Extract<questionStatusPillsType, 'pending' | 'pending-wrong-politician'> | '';
+	const questionsTitles = (option: questionsOptionType) => {
+		if (option === '') {
+			return 'Alles';
+		} else {
+			return questionStatusPills[option].label;
+		}
+	};
+
+	type archiveOptionType = questionStatusPillsType | '';
 	const archiveTitles = (option: archiveOptionType) => {
 		if (option === '') {
 			return 'Alles';
@@ -73,7 +82,24 @@
 			{...search.events}
 			class=""
 		>
-		{#if currentTab == 'archief'}
+		{#if currentTab == 'vragen'}
+			<label class="flex items-center gap-2 text-sm text-osf-canvas-500 pt-1">
+				Status
+				<select
+					name="questionsStatusSelect"
+					value={data.query.questionsStatusSelect}
+					class="rounded border border-osf-canvas-200 bg-transparent px-2 py-1 focus:border-osf-violet-500 focus:outline-none"
+				>
+					{#each data.sortOptionsQuestions as option (option)}
+						<option
+							value={option}
+						>
+							{questionsTitles(option)}
+						</option>
+					{/each}
+				</select>
+			</label>
+		{:else if currentTab == 'archief'}
 			<label class="flex items-center gap-2 text-sm text-osf-canvas-500 pt-1">
 				Status
 				<select
