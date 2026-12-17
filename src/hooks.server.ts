@@ -12,6 +12,7 @@ import {
 	sendReminderToAskers,
 	sendReminderToPoliticians
 } from '$lib/server/email/outbox';
+import { deliverSocialOutbox } from '$lib/server/social';
 import { authorizeAdmin, authorizeModerator } from '$lib/server/moderation';
 import type { ENV_TYPE } from '$lib/general';
 import { removeQuestions } from '$lib/server/questions';
@@ -23,12 +24,10 @@ export const init: ServerInit = () => {
 		syncPoliticians().catch((error) => console.error('Politician sync failed:', error))
 	);
 
-	const deliveryJob = new Cron(
-		`*/${['development', 'staging'].includes(env.ENV) ? '1' : '5'} * * * *`,
-		() => {
-			deliverOutbox().catch((error) => console.error('Outbox delivery failed:', error));
-		}
-	);
+	const deliveryJob = new Cron(`*/${['development', 'staging'].includes(env.ENV) ? '1' : '5'} * * * *`, () => {
+		deliverOutbox().catch((error) => console.error('Outbox delivery failed:', error));
+		deliverSocialOutbox().catch((error) => console.error('Social delivery failed:', error));
+	});
 
 	new Cron('0 19 * * *', { timezone: 'Europe/Amsterdam' }, () =>
 		sendReminderToPoliticians().catch((error) =>

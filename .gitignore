@@ -33,3 +33,5 @@ static/fonts
 docs/
 backup.sh
 /backups
+
+*.swp
