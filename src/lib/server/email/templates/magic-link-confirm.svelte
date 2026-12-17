@@ -6,14 +6,14 @@
   };
 	let { url, valid }: Props = $props();
 </script>
-Beste vrager,
+<p>Beste vrager,</p>
 
-Met dit e-mailadres is een vraag gesteld op VraagHetZe.
+<p>Met dit e-mailadres is een vraag gesteld op VraagHetZe.</p>
 
-Was jij dat? Bevestig je vraag via deze link: {@html url}  Deze link is {valid} dagen geldig.
+<p>Was jij dat? Bevestig je vraag via deze link: {@html url}  Deze link is {valid} dagen geldig.</p>
 
-Was je dat niet? Dan hoef je niets te doen, de vraag zal genegeerd worden.
+<p>Was je dat niet? Dan hoef je niets te doen, de vraag zal genegeerd worden.</p>
 
-Met vriendelijke groet,
+<p>Met vriendelijke groet,</p>
 
-Het VraagHetZe-team
+<p>Het VraagHetZe-team</p>

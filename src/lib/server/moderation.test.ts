@@ -8,7 +8,8 @@ import {
 	createUser,
 	getAnswer,
 	getAnswerAudit,
-	getQuestion
+	getQuestion,
+	testMailText
 } from '$lib/test-utils';
 import { createAnswer, getLastModerationActionForQuestion, timeDiff } from '$e2e/test-utils';
 import { DAY_MS, SEND_ASKER_REMINDER_AFTER_DAYS } from '$lib/general';
@@ -128,7 +129,7 @@ describe('moderateAnswer', () => {
 			recipient: asker.email,
 			subject: 'Je vraag op VraagHetZe is beantwoord'
 		});
-		expect(askerMail?.body).toContain(politicianUser.name);
+		testMailText(askerMail?.body, politicianUser.name);
 		expect(mails.find((mail) => mail.kind === 'follow-notification')).toMatchObject({
 			recipient: follower.email,
 			subject: 'Een vraag die je volgt is beantwoord'
@@ -232,7 +233,7 @@ describe('moderateAnswer', () => {
 			recipient: asker.email,
 			subject: 'Je vraag op VraagHetZe heeft een update'
 		});
-		expect(askerMail?.body).toContain(politicianUser.name);
+		testMailText(askerMail?.body, politicianUser.name);
 		const followerMail = mails.find((mail) => mail.kind === 'follow-notification');
 		expect(followerMail).toBeUndefined();
 	});
@@ -272,10 +273,10 @@ describe('moderateQuestion', () => {
 			recipient: politicianUser.email,
 			replyTo: `antwoord+${stored.emailToken}@test.example`
 		});
-		expect(politicianMail?.body).toContain(question.title);
+		testMailText(politicianMail?.body, question.title);
 		const askerMail = mails.find((mail) => mail.kind === 'moderation-notification');
 		expect(askerMail).toMatchObject({ recipient: asker.email });
-		expect(askerMail?.body).toContain(`${testEnv.ORIGIN}/vragen/${question.slug}`);
+		testMailText(askerMail?.body, `${testEnv.ORIGIN}/vragen/${question.slug}`);
 	});
 
 	test('diverts the politician mail when DIVERSION_EMAIL is set', async () => {
@@ -411,8 +412,8 @@ describe('moderateQuestion', () => {
 		expect(mails).toHaveLength(1);
 		const askerMail = mails.find((mail) => mail.kind === 'moderation-notification');
 		expect(askerMail).toMatchObject({ recipient: asker.email });
-		expect(askerMail?.body).toContain(`${testEnv.ORIGIN}/vragen/${question.slug}`);
-		expect(askerMail?.body).toContain('Je vraag is gesteld aan een Kamerlid die geen woordvoerder is op het onderwerp van jouw vraag')
+		testMailText(askerMail?.body, `${testEnv.ORIGIN}/vragen/${question.slug}`);
+		testMailText(askerMail?.body, 'Je vraag is gesteld aan een Kamerlid die geen woordvoerder is op het onderwerp van jouw vraag');
 	});
 
 	test('resets askerRemindedAt when proposing other politician', async () => {

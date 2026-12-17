@@ -5,14 +5,14 @@
   };
 	let { url }: Props = $props();
 </script>
-Beste volger,
+<p>Beste volger,</p>
 
-Met dit e-mailadres is aangegeven dat je een vraag op VraagHetZe wilt volgen.
+<p>Met dit e-mailadres is aangegeven dat je een vraag op VraagHetZe wilt volgen.</p>
 
-Was jij dat? Bevestig via deze link en druk daarna op de bel bij de vraag: {@html url}
+<p>Was jij dat? Bevestig via deze link en druk daarna op de bel bij de vraag: {@html url}</p>
 
-Was je dat niet? Dan hoef je niets te doen, het verzoek zal genegeerd worden.
+<p>Was je dat niet? Dan hoef je niets te doen, het verzoek zal genegeerd worden.</p>
 
-Met vriendelijke groet,
+<p>Met vriendelijke groet,</p>
 
-Het VraagHetZe-team
+<p>Het VraagHetZe-team</p>

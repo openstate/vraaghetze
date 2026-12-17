@@ -4,6 +4,7 @@ import { MAGIC_LINK_EXPIRY } from './server/auth';
 import * as InloggenPage from '$routes/inloggen/+page.server';
 import * as VraagGegevensPage from '$routes/vragen/stellen/gegevens/+page.server';
 import { createAnswer, createQuestion } from '$e2e/test-utils';
+import { expect } from 'vitest';
 
 export async function createUser(
 	name: string,
@@ -281,4 +282,11 @@ export function registerMakeActionEvent(
 	};
 
 	return makeActionEvent<typeof page.actions.default>(url, user, useFields);
+}
+
+// Lines in email templates may have line endings at unexpected places. When searching
+// for a string in a sent email replace line endings with spaces to find them.
+export const testMailText = (body: string | undefined, searchFor: string) => {
+	expect(body).toBeDefined();
+	expect(body!.replaceAll(/\n/g, ' ')).toContain(searchFor);
 }

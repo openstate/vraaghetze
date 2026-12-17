@@ -7,7 +7,8 @@ import {
 	createPolitician,
 	createQuestionAndUsers,
 	createUser,
-	getQuestionBySlug
+	getQuestionBySlug,
+	testMailText
 } from '$lib/test-utils';
 import { between, createQuestion, overdueDateAsker, timeDiff } from '$e2e/test-utils';
 import { DAY_MS, REMOVE_QUESTION_AFTER_WEEKS } from '$lib/general';
@@ -93,8 +94,8 @@ describe('create', () => {
 			recipient: asker.email,
 			status: 'sent'
 		});
-		expect(mails[0].body).toContain(question.title);
-		expect(mails[0].body).toContain(`${testEnv.ORIGIN}/vragen/${question.slug}`);
+		testMailText(mails[0].body, question.title);
+		testMailText(mails[0].body, `${testEnv.ORIGIN}/vragen/${question.slug}`);
 	});
 
 	test('holds back the confirmation until an unverified asker claims the question', async () => {
@@ -490,7 +491,7 @@ describe('question ownership', () => {
 			recipient: asker.email,
 			status: 'sent'
 		});
-		expect(mails[0].body).toContain(question.title);
+		testMailText(mails[0].body, question.title);
 	});
 
 	test('disownQuestion deletes only the owner’s unverified question', async () => {

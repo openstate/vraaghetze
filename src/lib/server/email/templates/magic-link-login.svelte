@@ -5,12 +5,12 @@
   };
 	let { url }: Props = $props();
 </script>
-Beste gebruiker,
+<p>Beste gebruiker,</p>
 
-Je kunt inloggen via deze link: {@html url}
+<p>Je kunt inloggen via deze link: {@html url}</p>
 
-Als je geen inloglink hebt aangevraagd kun je deze e-mail negeren.
+<p>Als je geen inloglink hebt aangevraagd kun je deze e-mail negeren.</p>
 
-Met vriendelijke groet,
+<p>Met vriendelijke groet,</p>
 
-Het VraagHetZe-team
+<p>Het VraagHetZe-team</p>

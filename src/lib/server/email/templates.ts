@@ -1,3 +1,6 @@
+// Templates containing conditionals swallow whitespace when rendered as text template.
+// Therefore all templates were converted to HTML templates and here converted to text
+// using `convert` which outputs whitespace correctly.
 import { eq } from 'drizzle-orm';
 import { convert } from 'html-to-text';
 import { env } from '$env/dynamic/private';
@@ -41,20 +44,20 @@ const magicLinkCopy = {
 	confirm: (url: string) => ({
 		subject: 'Bevestig je vraag op VraagHetZe',
 		body: stripComments(
-			render(MagicLinkConfirm, { props: { url: url, valid: MAGIC_LINK_EXPIRY_DAYS } }).body
+			convert(render(MagicLinkConfirm, { props: { url: url, valid: MAGIC_LINK_EXPIRY_DAYS } }).body)
 		)
 	}),
 	follow: (url: string) => ({
 		subject: 'Volg een vraag op VraagHetZe',
-		body: stripComments(render(MagicLinkFollow, { props: { url: url } }).body)
+		body: stripComments(convert(render(MagicLinkFollow, { props: { url: url } }).body))
 	}),
 	login: (url: string) => ({
 		subject: 'Je inloglink voor VraagHetZe',
-		body: stripComments(render(MagicLinkLogin, { props: { url: url } }).body)
+		body: stripComments(convert(render(MagicLinkLogin, { props: { url: url } }).body))
 	}),
 	sendCode: (code: string) => ({
 		subject: 'Je inlogcode voor VraagHetZe',
-		body: stripComments(render(MagicLinkCode, { props: { code: code } }).body)
+		body: stripComments(convert(render(MagicLinkCode, { props: { code: code } }).body))
 	})
 };
 
@@ -296,12 +299,14 @@ export function enqueueUpdateAskerMail(tx: Transaction, question: AnsweredQuesti
 		}
 	});
 
+	const text = convert(result.body);
+
 	return enqueueMail({
 		kind: 'answer-notification',
 		questionId: question.id,
 		recipient: question.askerEmail,
 		subject: 'Je vraag op VraagHetZe heeft een update',
-		body: stripComments(result.body),
+		body: stripComments(text),
 		transaction: tx
 	});
 }
@@ -345,12 +350,14 @@ export async function enqueueProposedPoliticianMail(
 		}
 	});
 
+	const text = convert(result.body);
+
 	return enqueueMail({
 		kind: 'moderation-notification',
 		questionId: question.id,
 		recipient: asker.email,
 		subject: 'Voorgestelde wijziging Kamerlid voor jouw vraag',
-		body: stripComments(result.body),
+		body: stripComments(text),
 		transaction: tx
 	});
 }
@@ -374,9 +381,7 @@ export async function enqueuePoliticianReminderMail(tx: Transaction, question: L
 			followers
 		}
 	});
-	// The question-reminder-politician template contains conditionals which swallow whitespace when rendered as text template.
-	// Therefore this template was converted to a HTML template and here converted to a text template which outputs
-	// whitespace correctly. Use convert for other templates when required.
+
 	const text = convert(result.body);
 
 	return enqueueMail({
@@ -413,7 +418,6 @@ export async function enqueueAskerReminderMail(
 		}
 	});
 
-	// Convert HTML to plain text
 	const text = convert(result.body);
 
 	return enqueueMail({
