@@ -66,6 +66,8 @@ const commonStatuses = ['pending', 'approved', 'rejected'] as const;
 const questionOnlyStatuses = ['pending-wrong-politician', 'answered'] as const;
 export const questionStatuses = [...commonStatuses, ...questionOnlyStatuses] as const;
 export type QuestionStatus = typeof questionStatuses[number];
+export const pendingQuestionStatuses = ['pending', 'pending-wrong-politician'] as const;
+export type PendingQuestionStatus = Extract<QuestionStatus, 'pending' | 'pending-wrong-politician'>;
 
 const answerOnlyStatuses = ['update-asker'] as const;
 export const answerStatuses = [...commonStatuses, ...answerOnlyStatuses] as const;
@@ -109,21 +111,25 @@ export const inboxStatusTitles = (extended?: boolean) => {
 export type ModerationSearchQuery = {
 	inboxStatusSelect?: InboxStatus | null;
 	archiveStatusSelect?: questionStatusPillsType | null | '';
+	questionsStatusSelect?: PendingQuestionStatus | null | '';
 };
 
 const moderationSearchSchema = z.object({
 	inboxStatusSelect: z.enum(inboxStatuses).nullable().catch(null),
-	archiveStatusSelect: z.enum([...questionStatuses, '']).nullable().catch(null)
+	archiveStatusSelect: z.enum([...questionStatuses, '']).nullable().catch(null),
+	questionsStatusSelect: z.enum([...pendingQuestionStatuses, '']).nullable().catch(null)
 });
 
 export function parseModerationSearch(url: URL) {
 	const parsed = moderationSearchSchema.parse({
 		inboxStatusSelect: url.searchParams.get('inboxStatusSelect'),
 		archiveStatusSelect: url.searchParams.get('archiveStatusSelect'),
+		questionsStatusSelect: url.searchParams.get('questionsStatusSelect')
 	});
 
 	return {
 		inboxStatusSelect: parsed.inboxStatusSelect,
-		archiveStatusSelect: parsed.archiveStatusSelect
+		archiveStatusSelect: parsed.archiveStatusSelect,
+		questionsStatusSelect: parsed.questionsStatusSelect
 	} satisfies ModerationSearchQuery;
 }
