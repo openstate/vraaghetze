@@ -214,6 +214,11 @@ To deploy, on the server:
 
 3. `sudo docker compose up -d`
 
+
+## Backups
+
+Add a daily cronjob which runs `(cd /home/projects/vraaghetze && sudo ./backup.sh)` to backup the database.
+
 ## Before the launch
 
 - Make `DIVERSION_EMAIL` empty. Real politicians then get the emails.
