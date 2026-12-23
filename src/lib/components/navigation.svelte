@@ -95,3 +95,7 @@
 		</header>
 	{/snippet}
 </Collapsible.Root>
+<p class="mx-auto w-full px-6 text-center pt-3 pb-3"
+    style="background-color:var(--color-osf-blue-200);color:var(--color-osf-blue-800)">
+        Het VraagHetZe team heeft vakantie tussen 24 december en 4 januari. Het kan zijn dat je daardoor wat langer moet wachten op moderatie van jouw vraag in deze periode. Schroom niet om alsnog je vraag te stellen. Fijne feestdagen!
+</p>
