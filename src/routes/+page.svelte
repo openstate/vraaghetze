@@ -152,7 +152,7 @@
 <section class="relative overflow-hidden bg-osf-violet-900 text-osf-violet-50">
 	<div
 		aria-hidden="true"
-		class="pointer-events-none absolute inset-0 overflow-hidden text-osf-violet-800/35"
+		class="pointer-events-none absolute inset-0 overflow-hidden opacity-35"
 	>
 		<div
 			class="absolute top-1/2 left-0 w-[1456.3%] translate-x-[-2.11%] translate-y-[-75.5%] [&_path]:fill-current [&>svg]:h-auto [&>svg]:w-full"
